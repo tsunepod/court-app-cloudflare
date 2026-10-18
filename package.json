@@ -1,0 +1,15 @@
+{
+  "name": "court-app-cloudflare",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "node scripts/bump-version.mjs && wrangler deploy",
+    "db:migrate": "wrangler d1 execute court-db --file=./schema.sql",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^3.0.0"
+  }
+}

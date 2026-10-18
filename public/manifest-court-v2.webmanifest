@@ -1,0 +1,25 @@
+{
+  "name": "コート振り分けツール v2",
+  "short_name": "コート振り分け",
+  "description": "バドミントンのコート振り分けツール",
+  "start_url": "/court-app-v2",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#059669",
+  "icons": [
+    {
+      "src": "/logo/inu.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo/inu.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

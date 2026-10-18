@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>管理者画面</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="font-sans text-gray-900 antialiased bg-gray-100">
+    <div class="w-full bg-emerald-700">
+        <div class="container mx-auto px-6 py-3 flex items-center justify-between">
+            <a href="/admin" class="text-white font-bold hover:text-emerald-50">管理者画面</a>
+            <span class="flex items-center gap-4">
+                <a href="/" class="text-sm text-emerald-50 underline hover:text-white">ツール</a>
+                <button type="button" onclick="adminLogout()" class="text-sm text-emerald-50 underline hover:text-white">ログアウト</button>
+            </span>
+        </div>
+    </div>
+
+    <div class="container mx-auto px-4 sm:px-6 py-6 max-w-7xl">
+        <div id="adminMsg" class="hidden mb-4 p-3 rounded-lg text-center font-bold"></div>
+
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight mb-4">団体一覧</h2>
+        <div class="bg-white shadow sm:rounded-lg overflow-x-auto mb-8">
+            <table class="text-left w-full border-collapse min-w-[720px]">
+                <thead>
+                    <tr class="bg-green-600">
+                        <th class="p-3 text-left text-white">＃</th>
+                        <th class="p-3 text-left text-white">団体名</th>
+                        <th class="p-3 text-left text-white">アカウント名</th>
+                        <th class="p-3 text-left text-white">権限</th>
+                        <th class="p-3 text-left text-white">連絡先</th>
+                        <th class="p-3 text-left text-white">広告</th>
+                        <th class="p-3 text-left text-white">編集</th>
+                        <th class="p-3 text-left text-white">削除</th>
+                    </tr>
+                </thead>
+                <tbody id="orgRows"></tbody>
+            </table>
+        </div>
+
+        <!-- 団体の修正（行の「編集」で開く） -->
+        <div id="editPanel" class="hidden p-4 sm:p-8 bg-white shadow sm:rounded-lg mb-8">
+            <div class="max-w-xl">
+                <h2 class="text-lg font-medium text-gray-900">団体の修正：<span id="editWho"></span></h2>
+                <p class="mt-2 text-sm">
+                    <button type="button" onclick="closeEdit()" class="underline hover:text-gray-900">一覧に戻る</button>
+                </p>
+                <form id="editForm" class="mt-6 space-y-4">
+                    <div>
+                        <label for="edit_name" class="block font-medium text-sm text-gray-700">団体名</label>
+                        <input id="edit_name" type="text" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" required>
+                    </div>
+                    <div>
+                        <label for="edit_account" class="block font-medium text-sm text-gray-700">アカウント名</label>
+                        <input id="edit_account" type="text" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border">
+                    </div>
+                    <div>
+                        <label for="edit_email" class="block font-medium text-sm text-gray-700">連絡用メールアドレス（任意）</label>
+                        <input id="edit_email" type="email" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border">
+                    </div>
+                    <div>
+                        <label for="edit_phone" class="block font-medium text-sm text-gray-700">電話番号（任意）</label>
+                        <input id="edit_phone" type="tel" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border">
+                    </div>
+                    <div>
+                        <label class="inline-flex items-center gap-2 text-sm font-bold text-gray-900">
+                            <input id="edit_ad" type="checkbox" value="1" class="rounded border-gray-300">
+                            広告を表示する
+                        </label>
+                        <p class="mt-1 text-xs text-gray-500">OFFにするとこの団体のツール・マニュアルで広告枠を非表示にします。</p>
+                    </div>
+                    <div>
+                        <button type="submit" class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-md transition active:scale-95">
+                            保存する
+                        </button>
+                    </div>
+                </form>
+                <form id="pwForm" class="mt-6 border-t pt-4 space-y-4">
+                    <h3 class="font-bold text-gray-900">パスワードの直接設定</h3>
+                    <div>
+                        <label for="new_password" class="block font-medium text-sm text-gray-700">新しいパスワード（4文字以上）</label>
+                        <input id="new_password" type="password" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" autocomplete="new-password">
+                    </div>
+                    <div>
+                        <button type="submit" class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-md transition active:scale-95" onclick="return confirm('この団体のパスワードを変更しますか？（団体は全端末でログアウトします）');">
+                            パスワードを設定
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- メンバーの管理（代行） -->
+        <div id="memberPanel" class="hidden p-4 sm:p-8 bg-white shadow sm:rounded-lg mb-8">
+            <div class="max-w-xl">
+                <h2 class="text-lg font-medium text-gray-900">メンバーの管理（代行）：<span id="memberWho"></span></h2>
+                <p class="mt-1 text-xs text-gray-500">団体の代わりに追加・修正・削除できます。</p>
+                <div id="proxyMembers" class="mt-4 space-y-3"></div>
+                <form id="proxyAddForm" class="mt-6 space-y-4 border-t pt-4">
+                    <h3 class="font-bold text-gray-900">新規メンバー追加</h3>
+                    <div>
+                        <label for="proxy_name" class="block font-medium text-sm text-gray-700">名前</label>
+                        <input id="proxy_name" type="text" maxlength="50" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" required>
+                    </div>
+                    <div>
+                        <label for="proxy_line" class="block font-medium text-sm text-gray-700">LINE名（任意）</label>
+                        <input id="proxy_line" type="text" maxlength="50" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border">
+                    </div>
+                    <div>
+                        <button type="submit" class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-md transition active:scale-95">
+                            新規メンバー追加
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 団体の新規作成 -->
+        <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
+            <div class="max-w-xl">
+                <h2 class="text-lg font-medium text-gray-900">団体の新規作成</h2>
+                <form id="createForm" class="mt-6 space-y-4">
+                    <div>
+                        <label for="create_name" class="block font-medium text-sm text-gray-700">団体名</label>
+                        <input id="create_name" type="text" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" required>
+                    </div>
+                    <div>
+                        <label for="create_account" class="block font-medium text-sm text-gray-700">アカウント名</label>
+                        <input id="create_account" type="text" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" required>
+                    </div>
+                    <div>
+                        <label for="create_password" class="block font-medium text-sm text-gray-700">パスワード（4文字以上）</label>
+                        <input id="create_password" type="password" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" required autocomplete="new-password">
+                    </div>
+                    <div>
+                        <label for="create_email" class="block font-medium text-sm text-gray-700">連絡用メールアドレス（任意）</label>
+                        <input id="create_email" type="email" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border">
+                    </div>
+                    <div>
+                        <label for="create_phone" class="block font-medium text-sm text-gray-700">電話番号（任意）</label>
+                        <input id="create_phone" type="tel" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border">
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label class="inline-flex items-center gap-2 text-sm font-bold text-gray-900">
+                            <input id="create_ad" type="checkbox" value="1" class="rounded border-gray-300" checked>
+                            広告を表示する
+                        </label>
+                        <label class="inline-flex items-center gap-2 text-sm font-bold text-gray-900">
+                            <input id="create_admin" type="checkbox" value="1" class="rounded border-gray-300">
+                            管理者として作成
+                        </label>
+                    </div>
+                    <div>
+                        <button type="submit" class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-md transition active:scale-95">
+                            団体を作成
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    let ME = null;
+    let ORGS = [];
+    let editingId = null;
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+            return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+        });
+    }
+    function msg(text, ok) {
+        const el = document.getElementById('adminMsg');
+        el.textContent = text;
+        el.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-800', 'bg-red-600', 'text-white');
+        el.classList.add(ok ? 'bg-emerald-100' : 'bg-red-600', ok ? 'text-emerald-800' : 'text-white');
+        window.scrollTo({top: 0});
+    }
+    async function api(method, url, body) {
+        const opt = {method: method, headers: {'Accept': 'application/json'}};
+        if (body !== undefined) {
+            opt.headers['Content-Type'] = 'application/json';
+            opt.body = JSON.stringify(body);
+        }
+        const r = await fetch(url, opt);
+        let b = null;
+        try { b = await r.json(); } catch (e) {}
+        return {ok: r.ok, status: r.status, b: b};
+    }
+    function adminLogout() {
+        fetch('/api/logout', {method: 'POST', headers: {'Accept': 'application/json'}})
+            .finally(function() { location.href = '/login'; });
+    }
+
+    function contactText(u) {
+        const parts = [];
+        if (u.contact_email) parts.push(u.contact_email);
+        if (u.contact_phone) parts.push(u.contact_phone);
+        return parts.length ? parts.join(' / ') : '-';
+    }
+
+    function renderOrgs() {
+        const tb = document.getElementById('orgRows');
+        tb.innerHTML = ORGS.map(function(u) {
+            const del = u.is_admin
+                ? ''
+                : '<button type="button" onclick="deleteOrg(' + u.id + ')" class="inline-flex items-center px-3 py-1 bg-red-700 text-white font-bold rounded-md text-sm">削除</button>';
+            return '<tr class="bg-white">'
+                + '<td class="border border-gray-200 p-3">' + u.id + '</td>'
+                + '<td class="border border-gray-200 p-3">' + esc(u.name) + '</td>'
+                + '<td class="border border-gray-200 p-3">' + esc(u.account_name) + '</td>'
+                + '<td class="border border-gray-200 p-3">' + (u.is_admin ? '管理者' : '一般') + '</td>'
+                + '<td class="border border-gray-200 p-3 text-sm">' + esc(contactText(u)) + '</td>'
+                + '<td class="border border-gray-200 p-3">' + (u.ad_enabled ? '表示' : '非表示')
+                + ' <button type="button" onclick="toggleAd(' + u.id + ',' + (!u.ad_enabled) + ')" class="ml-2 underline text-sm text-blue-600">切替</button></td>'
+                + '<td class="border border-gray-200 p-3">'
+                + '<button type="button" onclick="openEdit(' + u.id + ')" class="inline-flex items-center px-3 py-1 bg-teal-700 text-white font-bold rounded-md text-sm">編集</button> '
+                + '<button type="button" onclick="openMembers(' + u.id + ')" class="inline-flex items-center px-3 py-1 bg-emerald-600 text-white font-bold rounded-md text-sm">名簿</button>'
+                + '</td>'
+                + '<td class="border border-gray-200 p-3">' + del + '</td>'
+                + '</tr>';
+        }).join('');
+    }
+
+    async function loadOrgs() {
+        const res = await api('GET', '/api/admin/users');
+        if (!res.ok) {
+            if (res.status === 401 || res.status === 403) location.href = '/403.html';
+            else msg('一覧の取得に失敗しました。', false);
+            return;
+        }
+        ORGS = res.b.data;
+        renderOrgs();
+    }
+
+    function openEdit(id) {
+        const u = ORGS.find(function(x) { return x.id === id; });
+        if (!u) return;
+        editingId = id;
+        document.getElementById('editWho').textContent = u.name + '（' + u.account_name + '）';
+        document.getElementById('edit_name').value = u.name;
+        document.getElementById('edit_account').value = u.account_name;
+        document.getElementById('edit_email').value = u.contact_email || '';
+        document.getElementById('edit_phone').value = u.contact_phone || '';
+        document.getElementById('edit_ad').checked = !!u.ad_enabled;
+        document.getElementById('new_password').value = '';
+        document.getElementById('editPanel').classList.remove('hidden');
+        document.getElementById('editPanel').scrollIntoView();
+    }
+    function closeEdit() {
+        editingId = null;
+        document.getElementById('editPanel').classList.add('hidden');
+    }
+
+    async function toggleAd(id, on) {
+        const res = await api('PATCH', '/api/admin/users/' + id, {ad_enabled: !!on});
+        if (res.ok) {
+            msg('広告設定を更新しました。', true);
+            loadOrgs();
+        } else {
+            msg((res.b && res.b.message) || '更新できませんでした。', false);
+        }
+    }
+
+    async function deleteOrg(id) {
+        const u = ORGS.find(function(x) { return x.id === id; });
+        if (!u || !confirm('「' + u.name + '」を削除しますか？（名簿・共有状態も消えます）')) return;
+        const res = await api('DELETE', '/api/admin/users/' + id);
+        if (res.ok) {
+            msg('削除しました。', true);
+            closeEdit();
+            loadOrgs();
+        } else {
+            msg((res.b && res.b.message) || '削除できませんでした。', false);
+        }
+    }
+
+    async function openMembers(id) {
+        const u = ORGS.find(function(x) { return x.id === id; });
+        if (!u) return;
+        editingId = id;
+        document.getElementById('memberWho').textContent = u.name + '（' + u.account_name + '）';
+        document.getElementById('memberPanel').classList.remove('hidden');
+        await loadProxyMembers();
+        document.getElementById('memberPanel').scrollIntoView();
+    }
+
+    async function loadProxyMembers() {
+        const res = await api('GET', '/api/admin/users/' + editingId + '/members');
+        const box = document.getElementById('proxyMembers');
+        if (!res.ok) {
+            box.innerHTML = '<p class="text-sm text-red-600">取得できませんでした。</p>';
+            return;
+        }
+        box.innerHTML = res.b.data.map(function(m) {
+            return '<div class="flex flex-wrap items-center gap-2 border-t pt-3">'
+                + '<input type="text" value="' + esc(m.name) + '" id="pm-name-' + m.id + '" maxlength="50" class="border border-gray-300 rounded-md px-2 py-1" aria-label="名前">'
+                + '<input type="text" value="' + esc(m.line_name || '') + '" id="pm-line-' + m.id + '" maxlength="50" placeholder="LINE名" class="border border-gray-300 rounded-md px-2 py-1" aria-label="LINE名">'
+                + '<button type="button" onclick="saveProxyMember(' + m.id + ')" class="inline-flex items-center px-3 py-1 bg-emerald-600 text-white font-bold rounded-md text-sm">保存</button>'
+                + '<button type="button" onclick="deleteProxyMember(' + m.id + ')" class="underline text-sm text-red-600">削除</button>'
+                + '</div>';
+        }).join('') || '<p class="text-sm text-gray-500">メンバーはいません。</p>';
+    }
+
+    async function saveProxyMember(mid) {
+        const name = document.getElementById('pm-name-' + mid).value.trim();
+        const line = document.getElementById('pm-line-' + mid).value.trim();
+        const res = await api('PATCH', '/api/admin/users/' + editingId + '/members/' + mid, {name: name, line_name: line || null});
+        msg(res.ok ? 'メンバーを更新しました。' : ((res.b && res.b.message) || '更新できませんでした。'), res.ok);
+        if (res.ok) loadProxyMembers();
+    }
+
+    async function deleteProxyMember(mid) {
+        if (!confirm('このメンバーを削除しますか？')) return;
+        const res = await api('DELETE', '/api/admin/users/' + editingId + '/members/' + mid);
+        msg(res.ok ? 'メンバーを削除しました。' : '削除できませんでした。', res.ok);
+        if (res.ok) loadProxyMembers();
+    }
+
+    document.getElementById('editForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const res = await api('PATCH', '/api/admin/users/' + editingId, {
+            name: document.getElementById('edit_name').value.trim(),
+            account_name: document.getElementById('edit_account').value.trim(),
+            contact_email: document.getElementById('edit_email').value.trim() || null,
+            contact_phone: document.getElementById('edit_phone').value.trim() || null,
+            ad_enabled: document.getElementById('edit_ad').checked
+        });
+        if (res.ok) {
+            msg('保存しました。', true);
+            loadOrgs();
+        } else {
+            let m = (res.b && res.b.message) || '保存できませんでした。';
+            if (res.b && res.b.errors) {
+                const first = Object.values(res.b.errors)[0];
+                if (first && first[0]) m = first[0];
+            }
+            msg(m, false);
+        }
+    });
+
+    document.getElementById('pwForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const pw = document.getElementById('new_password').value;
+        const res = await api('POST', '/api/admin/users/' + editingId + '/password', {password: pw});
+        if (res.ok) {
+            msg('パスワードを設定しました。（団体は全端末でログアウトしました）', true);
+            document.getElementById('new_password').value = '';
+        } else {
+            msg((res.b && res.b.message) || '設定できませんでした。', false);
+        }
+    });
+
+    document.getElementById('proxyAddForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const res = await api('POST', '/api/admin/users/' + editingId + '/members', {
+            name: document.getElementById('proxy_name').value.trim(),
+            line_name: document.getElementById('proxy_line').value.trim() || null
+        });
+        if (res.ok) {
+            msg('メンバーを追加しました。', true);
+            document.getElementById('proxy_name').value = '';
+            document.getElementById('proxy_line').value = '';
+            loadProxyMembers();
+        } else {
+            msg((res.b && res.b.message) || '追加できませんでした。', false);
+        }
+    });
+
+    document.getElementById('createForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const res = await api('POST', '/api/admin/users', {
+            name: document.getElementById('create_name').value.trim(),
+            account_name: document.getElementById('create_account').value.trim(),
+            password: document.getElementById('create_password').value,
+            contact_email: document.getElementById('create_email').value.trim() || null,
+            contact_phone: document.getElementById('create_phone').value.trim() || null,
+            ad_enabled: document.getElementById('create_ad').checked,
+            is_admin: document.getElementById('create_admin').checked
+        });
+        if (res.ok) {
+            msg('団体を作成しました。', true);
+            e.target.reset();
+            document.getElementById('create_ad').checked = true;
+            loadOrgs();
+        } else {
+            let m = (res.b && res.b.message) || '作成できませんでした。';
+            if (res.b && res.b.errors) {
+                const first = Object.values(res.b.errors)[0];
+                if (first && first[0]) m = first[0];
+            }
+            msg(m, false);
+        }
+    });
+
+    // 管理者のみ。未ログインはログイン画面へ、管理者以外は403頁へ
+    api('GET', '/api/me').then(function(res) {
+        if (res.status === 401) {
+            location.href = '/login';
+            return;
+        }
+        if (!res.ok || !res.b.success || !res.b.data.is_admin) {
+            location.href = '/403.html';
+            return;
+        }
+        ME = res.b.data;
+        loadOrgs();
+    });
+    </script>
+</body>
+</html>

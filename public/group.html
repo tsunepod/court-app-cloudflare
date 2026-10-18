@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>団体情報の変更 - コート振り分けツール</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="font-sans text-gray-900 antialiased">
+    <div class="w-full bg-emerald-700">
+        <div class="container mx-auto px-6 py-3 flex items-center justify-between">
+            <p class="text-white font-bold">バドミントンコート振り分けツールv2</p>
+            <a href="/court-manual" class="text-sm text-emerald-50 underline hover:text-white">使い方マニュアル</a>
+        </div>
+    </div>
+
+    <div class="py-6 bg-gray-100 min-h-screen">
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+            <p class="mb-4 text-sm px-4 sm:px-0">
+                <a class="underline text-gray-600 hover:text-gray-900" href="/">ツールに戻る</a>
+            </p>
+            <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
+                <div class="max-w-xl">
+                    <h2 class="font-semibold text-xl text-gray-800 leading-tight mb-4">
+                        団体情報の変更
+                    </h2>
+                    <p id="statusMsg" class="hidden mb-4 text-sm font-bold text-emerald-700"></p>
+                    <p id="errorMsg" class="hidden mb-4 text-sm font-bold text-red-600"></p>
+                    <form id="groupForm" class="mt-6 space-y-6">
+                        <div>
+                            <label for="name" class="block font-medium text-sm text-gray-700">団体名</label>
+                            <input id="name" name="name" type="text" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" required autofocus>
+                        </div>
+
+                        <div>
+                            <label for="account_name" class="block font-medium text-sm text-gray-700">アカウント名</label>
+                            <input id="account_name" name="account_name" type="text" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" required>
+                        </div>
+
+                        <div>
+                            <label for="contact_email" class="block font-medium text-sm text-gray-700">連絡用メールアドレス（任意）</label>
+                            <input id="contact_email" name="contact_email" type="email" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border">
+                        </div>
+
+                        <div>
+                            <label for="contact_phone" class="block font-medium text-sm text-gray-700">電話番号（任意）</label>
+                            <input id="contact_phone" name="contact_phone" type="tel" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border">
+                        </div>
+
+                        <div class="border-t border-gray-200 pt-6 space-y-6">
+                            <p class="mb-2 text-sm font-bold text-gray-700">パスワードの変更（変更しない場合は空のまま）</p>
+                            <div>
+                                <label for="current_password" class="block font-medium text-sm text-gray-700">現在のパスワード</label>
+                                <input id="current_password" name="current_password" type="password" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" autocomplete="current-password">
+                            </div>
+                            <div>
+                                <label for="password" class="block font-medium text-sm text-gray-700">新しいパスワード（4文字以上）</label>
+                                <input id="password" name="password" type="password" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" autocomplete="new-password">
+                            </div>
+                            <div>
+                                <label for="password_confirmation" class="block font-medium text-sm text-gray-700">新しいパスワード（確認）</label>
+                                <input id="password_confirmation" name="password_confirmation" type="password" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" autocomplete="new-password">
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-4">
+                            <button type="submit" class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-md transition active:scale-95">
+                                保存する
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    function showMsg(id, text) {
+        const el = document.getElementById(id);
+        el.textContent = text;
+        el.classList.remove('hidden');
+    }
+    function hideMsgs() {
+        document.getElementById('statusMsg').classList.add('hidden');
+        document.getElementById('errorMsg').classList.add('hidden');
+    }
+    // 未ログインはログイン画面へ
+    fetch('/api/group', {headers: {'Accept': 'application/json'}})
+        .then(function(r) { return r.json().then(function(b) { return {ok: r.ok, b: b}; }); })
+        .then(function(res) {
+            if (!res.ok || !res.b.success) {
+                location.href = '/login';
+                return;
+            }
+            const u = res.b.data;
+            document.getElementById('name').value = u.name || '';
+            document.getElementById('account_name').value = u.account_name || '';
+            document.getElementById('contact_email').value = u.contact_email || '';
+            document.getElementById('contact_phone').value = u.contact_phone || '';
+        }).catch(function() { location.href = '/login'; });
+
+    document.getElementById('groupForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        hideMsgs();
+        const newPw = document.getElementById('password').value;
+        fetch('/api/group', {
+            method: 'PATCH',
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({
+                name: document.getElementById('name').value.trim(),
+                account_name: document.getElementById('account_name').value.trim(),
+                contact_email: document.getElementById('contact_email').value.trim() || null,
+                contact_phone: document.getElementById('contact_phone').value.trim() || null
+            })
+        }).then(function(r) { return r.json().then(function(b) { return {ok: r.ok, b: b}; }); })
+        .then(function(res) {
+            if (!res.ok || !res.b.success) {
+                let m = (res.b && res.b.message) || '保存できませんでした。';
+                if (res.b && res.b.errors) {
+                    const first = Object.values(res.b.errors)[0];
+                    if (first && first[0]) m = first[0];
+                }
+                showMsg('errorMsg', m);
+                return null;
+            }
+            if (!newPw) {
+                showMsg('statusMsg', '団体情報を更新しました。');
+                return null;
+            }
+            return fetch('/api/group/password', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+                body: JSON.stringify({
+                    current_password: document.getElementById('current_password').value,
+                    password: newPw,
+                    password_confirmation: document.getElementById('password_confirmation').value
+                })
+            }).then(function(r) { return r.json().then(function(b) { return {ok: r.ok, b: b}; }); });
+        }).then(function(res) {
+            if (!res) return;
+            if (res.ok && res.b.success) {
+                showMsg('statusMsg', '団体情報とパスワードを更新しました。');
+                document.getElementById('current_password').value = '';
+                document.getElementById('password').value = '';
+                document.getElementById('password_confirmation').value = '';
+            } else {
+                let m = (res.b && res.b.message) || 'パスワードを変更できませんでした。';
+                if (res.b && res.b.errors) {
+                    const first = Object.values(res.b.errors)[0];
+                    if (first && first[0]) m = first[0];
+                }
+                showMsg('errorMsg', '団体情報は保存しましたが、' + m);
+            }
+        }).catch(function(e) {
+            showMsg('errorMsg', '通信エラー: ' + e.message);
+        });
+    });
+    </script>
+</body>
+</html>

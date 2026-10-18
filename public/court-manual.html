@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>使い方マニュアル - コート振り分けツール</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div class="min-h-screen bg-gradient-to-br from-green-50 to-yellow-50">
+        <div class="bg-emerald-700 shadow-lg">
+            <div class="container mx-auto px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <h1 class="text-2xl md:text-3xl font-bold text-white">コート振り分けツール</h1>
+                    <a href="/" class="bg-white hover:bg-emerald-50 text-emerald-700 font-bold px-3 py-2 rounded-lg text-sm transition-colors">
+                        ツールに戻る
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="container mx-auto px-6 py-8 max-w-3xl">
+            <div class="bg-white rounded-xl shadow-lg p-6 md:p-8 space-y-8">
+                <h2 class="text-2xl font-bold text-gray-900">📖 使い方マニュアル</h2>
+
+                <section>
+                    <h3 class="text-xl font-bold text-green-700 mb-2">はじめに</h3>
+                    <p class="text-gray-800">このツールはバドミントンのダブルスゲームをするのに公平に割り当てする目的で準備しました。</p>
+                    <p class="text-gray-800">完全無料です。広告が出てくることもありますが無料なので勘弁してください💦</p>
+                    <p class="text-gray-800">広告の表示・非表示は管理者が団体ごとに設定しています。</p>
+                    <p class="text-gray-800">このツールには「番号モード」と「名前モード」の2つの使い方があります。</p>
+                </section>
+
+                <section>
+                    <h3 class="text-xl font-bold text-green-700 mb-2">1. 番号モード（ログイン不要・数字で振り分け）</h3>
+                    <ul class="list-disc list-inside text-gray-800 space-y-1">
+                        <li>参加者数を入力して「コート振り分け実行」を押すと、番号で振り分けます。</li>
+                        <li>申告休憩・途中帰宅は番号を入力して登録します。</li>
+                        <li>番号モードの画面は全員で1部屋を共有しています。他の人の操作で表示が変わることがあります。</li>
+                        <li>団体専用の部屋（名簿つき）を使いたい場合は、新規登録・ログインしてください。</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h3 class="text-xl font-bold text-green-700 mb-2">2. 名前モードの準備</h3>
+                    <ul class="list-disc list-inside text-gray-800 space-y-1">
+                        <li>「メンバー」タブの中でメンバを登録しておいてください。</li>
+                        <li>そこから今日の参加者をクリックしてホームに戻ります。</li>
+                        <li>前回の状態が保存されていれば「状態リセット」して開始しましょう。</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h3 class="text-xl font-bold text-green-700 mb-2">3. コート振り分け実行</h3>
+                    <ul class="list-disc list-inside text-gray-800 space-y-1">
+                        <li>コート振り分け実行ボタンを押すとコート数も自動的に計算して振り分けます。</li>
+                        <li>プレイ回数が少ない人・前回休憩した人を優先して自動で組み合わせます。</li>
+                        <li>休憩した人は次回優先されます。</li>
+                        <li>実行した後、「やっぱり休憩させて」という人がいたら「1手戻す」をやってください。</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h3 class="text-xl font-bold text-green-700 mb-2">4. 申告休憩・途中帰宅者</h3>
+                    <ul class="list-disc list-inside text-gray-800 space-y-1">
+                        <li>申告休憩：今日の参加者欄でこのターンは休みたい人の名前を押すとその回は「申告して休憩」になります。</li>
+                        <li>途中帰宅する人：「メンバー」タブ内で途中で帰る人の参加を外してください。除外されます。</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h3 class="text-xl font-bold text-green-700 mb-2">5. 1手戻す・状態リセット</h3>
+                    <ul class="list-disc list-inside text-gray-800 space-y-1">
+                        <li>「1手戻す」で直前の操作に戻せます（直近20操作まで）。番号モードにはありません。</li>
+                        <li>「状態リセット」で開始状態に戻します。前日の状況までやってたことを真っさらにしてスタートするときに。リセットすると全員不参加に戻ります。</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h3 class="text-xl font-bold text-green-700 mb-2">6. 画面共有</h3>
+                    <ul class="list-disc list-inside text-gray-800 space-y-1">
+                        <li>番号モードは全員で1部屋、名前モードは同じサークルで1部屋を共有します。操作は約3秒ごとの自動更新。</li>
+                        <li>同時操作したら後で操作した人の操作が勝ちます。名前モードでは1手戻す機能で戻せます。</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h3 class="text-xl font-bold text-green-700 mb-2">7. よくある質問</h3>
+                    <dl class="text-gray-800 space-y-2">
+                        <dt class="font-bold">Q. 画面が古いままです</dt>
+                        <dd>A. 約3秒で自動更新されます。変わらない場合はページを再読み込みしてください。</dd>
+                        <dt class="font-bold">Q. 番号モードで勝手に表示が変わります</dt>
+                        <dd>A. 番号モードは全員共有のため、他の人の操作が反映されます。団体専用にしたい場合はログインしてください。</dd>
+                        <dt class="font-bold">Q. 戻すことが出来る最大回数は？</dt>
+                        <dd>A. 直近20操作分です。それより前の状態には戻せません。</dd>
+                    </dl>
+                </section>
+
+                <div id="manualAd" class="hidden bg-gray-100 border border-gray-200 rounded-lg flex items-center justify-center text-center" style="min-height:120px; overflow:hidden;">
+                    <div class="flex justify-center" style="max-width:100%; overflow:hidden;">
+                        <a href="//af.moshimo.com/af/c/click?a_id=5814080&p_id=54&pc_id=54&pl_id=1227" rel="nofollow" referrerpolicy="no-referrer-when-downgrade" attributionsrc><img src="//image.moshimo.com/af-img/0032/000000001227.gif" width="380" height="60" style="border:none; max-width:100%; height:auto;" alt="広告"></a><img src="//i.moshimo.com/af/i/impression?a_id=5814080&p_id=54&pc_id=54&pl_id=1227" width="1" height="1" style="border:none;" loading="lazy" alt="">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-gray-100 border-t">
+            <div class="container mx-auto px-6 py-6 text-center">
+                <p class="text-xs text-gray-500 mb-2">
+                    <a href="/" class="underline">ツールに戻る</a>
+                    ｜
+                    <a href="/court-disclaimer" class="underline">免責事項</a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // 広告の出し分け：ゲストは表示、ログイン中は団体の設定に従う
+    fetch('/api/me', {headers: {'Accept': 'application/json'}})
+        .then(function(r) { return r.json().then(function(b) { return {ok: r.ok, b: b}; }); })
+        .then(function(res) {
+            const show = !(res.ok && res.b && res.b.success) || res.b.data.ad_enabled;
+            if (show) document.getElementById('manualAd').classList.remove('hidden');
+        })
+        .catch(function() {
+            document.getElementById('manualAd').classList.remove('hidden');
+        });
+    </script>
+</body>
+</html>

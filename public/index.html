@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="バドミントンのコート振り分けツール">
+    <meta name="theme-color" content="#059669">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="コート振り分け">
+    <link rel="apple-touch-icon" href="/logo/inu.png">
+    <title>バドミントンコート振り分けツール v2</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .court {
+            transition: all 0.3s ease;
+        }
+        .court:hover {
+            transform: translateY(-5px);
+        }
+        .court-1 {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        }
+        .court-1:hover {
+            box-shadow: 0 20px 40px rgba(59, 130, 246, 0.3);
+        }
+        .court-2 {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        }
+        .court-2:hover {
+            box-shadow: 0 20px 40px rgba(239, 68, 68, 0.3);
+        }
+        .court-3 {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        }
+        .court-3:hover {
+            box-shadow: 0 20px 40px rgba(16, 185, 129, 0.3);
+        }
+        .team {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .player-badge {
+            background: rgba(255, 255, 255, 0.95);
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+        }
+        .player-badge:hover {
+            transform: scale(1.05);
+            border-color: #10b981;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+        }
+        .waiting-player {
+            background: rgba(255, 255, 255, 0.9);
+            border: 2px solid #f59e0b;
+            color: #d97706;
+            transition: all 0.2s ease;
+        }
+        .waiting-player:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+        }
+        .shuffle-animation {
+            animation: shuffle 0.6s ease-in-out;
+        }
+        @keyframes shuffle {
+            0%, 100% { transform: scale(1); }
+            25% { transform: scale(1.02) rotate(1deg); }
+            75% { transform: scale(1.02) rotate(-1deg); }
+        }
+        .slide-in {
+            animation: slideIn 0.5s ease-out;
+        }
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .rakuten-banner {
+            width: 100%;
+            height: auto;
+            max-width: 100vw;
+            display: block;
+        }
+        button {
+            -webkit-tap-highlight-color: transparent;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .shuffle-animation, .slide-in {
+                animation: none;
+            }
+            * {
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="min-h-screen bg-gray-100 pb-24">
+        <header class="bg-emerald-700 shadow sticky top-0 z-20">
+            <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
+                <h1 class="text-lg font-bold text-white whitespace-nowrap">振分V2</h1>
+                <div class="flex items-center gap-3">
+                    <span id="v2headMember" class="hidden items-center gap-3">
+                        <span class="text-xs font-bold text-emerald-50" id="v2who"></span>
+                        <a href="/group/edit" class="text-sm font-bold text-white underline">設定</a>
+                        <button type="button" onclick="logoutFlow()" class="text-sm text-emerald-50 underline transition active:scale-95">ログアウト</button>
+                    </span>
+                    <span id="v2headAnon" class="hidden items-center gap-3">
+                        <a href="/login" class="text-sm font-bold text-white underline">ログイン</a>
+                        <a href="/register" class="text-sm font-bold text-white underline">新規登録</a>
+                    </span>
+                    <a href="/court-manual" target="_blank" class="text-sm font-bold text-white underline">使い方</a>
+                    <div class="text-xs text-emerald-50" title="同一部屋の操作が約3秒で反映されます">
+                        <span id="v2syncStatus">未同期</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 番号モードの共有注意書き -->
+        <div id="v2anonNotice" class="hidden max-w-2xl mx-auto px-4 pt-3">
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-lg p-3 text-sm text-amber-800">
+                <p class="font-bold mb-1">番号モード</p>
+                <p>・他の団体の人が操作すると表示が変わってしまいます。</p>
+                <p>・<a href="/login" class="underline font-bold">ログイン</a>すると名前モードになります（専用の部屋）</p>
+            </div>
+        </div>
+
+        <div id="v2panel-main" class="max-w-2xl mx-auto px-4 py-4">
+
+            <!-- 新版の検知（古い画面のまま操作すると共有が乱れるため） -->
+            <div id="v2updateBanner" class="hidden bg-blue-50 border-2 border-blue-300 rounded-lg p-3 mb-4 text-sm text-blue-800">
+                <p class="font-bold mb-1">新しい版があります</p>
+                <p class="mb-2">古い画面のまま操作すると共有が乱れます。再読み込みしてください。</p>
+                <button type="button" onclick="location.reload()"
+                    class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2 rounded-lg transition active:scale-95">再読み込みする</button>
+            </div>
+
+            <section class="bg-white rounded-lg shadow p-3 mb-4">
+                <div class="flex items-center justify-between mb-2">
+                    <div>
+                        <div class="text-sm font-bold text-gray-900">コート数</div>
+                        <div class="flex items-center gap-3 mt-1">
+                            <label class="text-xs text-gray-700 inline-flex items-center gap-1">
+                                <input type="radio" name="courtMode" value="auto" checked onchange="v2setCourtMode('auto')"> 自動
+                            </label>
+                            <label class="text-xs text-gray-700 inline-flex items-center gap-1">
+                                <input type="radio" name="courtMode" value="manual" onchange="v2setCourtMode('manual')"> 固定
+                            </label>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">※コート数が決まってしまっている場合は固定にして</p>
+                        <button id="resetBtn" type="button" class="text-xs font-bold text-red-600 underline mt-1">状態リセット</button>
+                    </div>
+                    <div class="flex flex-col items-end gap-1">
+                        <div class="flex items-center gap-3">
+                            <button type="button" onclick="v2stepCourt(-1)" aria-label="コート数を減らす"
+                                class="w-9 h-9 rounded-full border border-gray-300 text-xl font-bold text-gray-700 transition active:scale-95">‹</button>
+                            <input type="number" id="courtCount" min="1" max="3" value="1" aria-label="コート数"
+                                class="w-16 h-10 text-center border border-gray-300 rounded-lg text-xl font-bold focus:outline-none">
+                            <button type="button" onclick="v2stepCourt(1)" aria-label="コート数を増やす"
+                                class="w-9 h-9 rounded-full border border-gray-300 text-xl font-bold text-gray-700 transition active:scale-95">›</button>
+                        </div>
+                        <span id="undoWrap"><button id="undoBtn" type="button" class="text-sm font-bold text-blue-700 underline transition active:scale-95">1手戻す</button></span>
+                    </div>
+                </div>
+                <div id="v2playerWrap" class="hidden flex items-center justify-center gap-2 mb-2">
+                    <label for="playerCount" class="font-bold text-gray-900 text-sm">参加者数</label>
+                    <input type="number" id="playerCount" min="4" max="20" value="4" class="w-20 h-10 text-center border border-gray-300 rounded-lg text-xl font-bold focus:outline-none">
+                </div>
+                <button id="assignBtn" type="button"
+                    class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1 rounded-lg text-lg leading-snug transition-colors transition active:scale-95">
+                    コート振り分け実行
+                </button>
+            </section>
+
+                <div id="errorMessage" class="hidden bg-red-600 text-white p-3 rounded-lg mb-4 text-center font-bold"></div>
+
+                <!-- 名簿が足りないときの案内（参加4名以上で自動的に隠れる） -->
+                <section id="v2emptyGuide" class="hidden bg-white rounded-lg shadow p-4 mb-4">
+                    <p class="text-sm text-gray-700 mb-3">メンバーが足りません。メンバー画面で4名以上を参加にしてください。</p>
+                    <button type="button" onclick="switchV2Tab('members')"
+                        class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-lg transition-colors transition active:scale-95">メンバー画面へ</button>
+                </section>
+
+                <!-- 現在の対戦カード -->
+                <div id="courtsContainer" class="grid grid-cols-1 gap-3 mb-4"></div>
+
+                <!-- 参加メンバー選択：タップで申告休憩 -->
+                <section id="v2chipsArea" class="hidden bg-white rounded-lg shadow p-4 mb-4">
+                    <h2 class="font-bold text-gray-900 text-sm whitespace-nowrap overflow-hidden mb-3">今日の参加者（<span id="v2chipsCount">0</span>名）タップで休憩申告</h2>
+                    <div id="v2chipsContainer" class="flex flex-wrap gap-2"></div>
+                </section>
+
+                <!-- 番号モードの申告休憩・帰宅（番号入力） -->
+                <div id="v2anonRest" class="hidden">
+                    <section class="bg-yellow-50 rounded-lg p-4 mb-4 border-2 border-yellow-200">
+                        <h2 class="font-bold text-orange-600 mb-2">申告休憩</h2>
+                        <p class="text-sm text-orange-700 mb-2">このターンはお休みしたい人の番号を入力（複数可、カンマ区切り）</p>
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="forceRestPlayer" class="w-40 h-10 text-center border-2 border-orange-300 rounded-lg text-lg focus:border-orange-500 outline-none" placeholder="例: 1,3">
+                            <button id="forceRestBtn" type="button" class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2 rounded-lg transition-colors font-bold shadow">申告</button>
+                        </div>
+                        <p class="mt-2 text-sm text-orange-600 font-bold">現在の申告休憩: <span id="forcedRestList">なし</span></p>
+                    </section>
+                    <section class="bg-red-50 rounded-lg p-4 mb-4 border-2 border-red-200">
+                        <h2 class="font-bold text-red-600 mb-2">途中で帰宅</h2>
+                        <p class="text-sm text-red-700 mb-2">途中で帰宅するプレイヤーの番号を入力して除外します。</p>
+                        <div class="flex items-center gap-2">
+                            <input type="number" id="removePlayerInput" class="w-24 h-10 text-center border-2 border-red-300 rounded-lg text-lg focus:border-red-500 outline-none" placeholder="番号">
+                            <button id="removePlayerBtn" type="button" class="bg-red-500 hover:bg-red-600 text-white px-6 py-2 rounded-lg transition-colors font-bold shadow">帰宅する</button>
+                        </div>
+                        <p class="mt-2 text-sm text-red-600 font-bold">帰宅済み: <span id="removedPlayersList">なし</span></p>
+                    </section>
+                </div>
+
+                <!-- お休み履歴（JSが履歴タブへ移動） -->
+                <div id="historyArea" class="bg-white rounded-lg shadow p-4">
+                    <h2 class="font-bold text-gray-900 mb-3">
+                        お休み履歴
+                        <span class="ml-2 text-xs bg-amber-100 text-amber-800 px-2 py-1 rounded-full" id="historyCount">0件</span>
+                    </h2>
+                    <div id="historyContainer" class="space-y-3"></div>
+                </div>
+
+        </div>
+
+        <!-- メンバー画面 -->
+        <div id="v2panel-members" class="max-w-2xl mx-auto px-4 py-4 hidden">
+            <div class="bg-white rounded-lg shadow p-4">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                    <h2 class="font-bold text-gray-900 whitespace-nowrap">メンバー</h2>
+                    <button type="button" onclick="switchV2Tab('main')"
+                        class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-lg text-sm transition active:scale-95 shrink-0">ホーム</button>
+                </div>
+                <p class="text-[10px] leading-4 text-gray-600 mb-1 whitespace-nowrap">今日参加するメンバーのボタンを押してからホーム画面に移行してください</p>
+                <p class="text-xs text-gray-500 mb-4">チェックをはずすと帰宅となります。</p>
+                <h3 class="font-bold text-gray-900 mb-2">今日の参加者 (<span id="v2activeCount">0</span>名)</h3>
+                <div id="v2activeList" class="space-y-2 mb-6"></div>
+                <h3 class="font-bold text-gray-900 mb-2">登録メンバー（未参加） (<span id="v2inactiveCount">0</span>名)</h3>
+                <div id="v2inactiveList" class="space-y-2 mb-6"></div>
+                <h3 class="font-bold text-gray-900 mb-2">新規メンバー追加</h3>
+                <div class="flex flex-col gap-2 mb-4">
+                    <input type="text" id="v2memberName" maxlength="50" placeholder="名前（例：山田）"
+                        class="h-12 px-4 border border-gray-300 rounded-lg focus:outline-none">
+                    <input type="text" id="v2memberLine" maxlength="50" placeholder="LINE名（任意）"
+                        class="h-12 px-4 border border-gray-300 rounded-lg focus:outline-none">
+                    <button type="button" onclick="v2addMember()"
+                        class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-lg transition-colors transition active:scale-95">新規メンバー追加</button>
+                </div>
+                <div id="v2memberError" class="hidden bg-red-600 text-white p-3 rounded-lg mb-4 text-center font-bold"></div>
+            </div>
+        </div>
+
+        <!-- 履歴画面 (#historyArea をJSでここへ移動) -->
+        <div id="v2panel-history" class="max-w-2xl mx-auto px-4 py-4 hidden">
+        </div>
+
+        <nav class="fixed bottom-0 left-0 right-0 bg-white border-t z-20" role="tablist" aria-label="コート振り分けメニュー">
+            <div class="max-w-2xl mx-auto grid grid-cols-3" id="v2tabbar">
+                <button type="button" id="v2tabbtn-main" onclick="switchV2Tab('main')"
+                    class="py-3 font-bold text-sm text-emerald-700 border-t-2 border-emerald-600 transition active:scale-95">ホーム</button>
+                <button type="button" id="v2tabbtn-members" onclick="switchV2Tab('members')"
+                    class="py-3 font-bold text-sm text-gray-500 border-t-2 border-transparent transition active:scale-95">メンバー</button>
+                <button type="button" id="v2tabbtn-history" onclick="switchV2Tab('history')"
+                    class="py-3 font-bold text-sm text-gray-500 border-t-2 border-transparent transition active:scale-95">履歴</button>
+            </div>
+        </nav>
+
+        <div id="v2adWrap" class="hidden container mx-auto px-6 pb-8">
+            <div class="bg-gray-100 border border-gray-200 rounded-lg flex items-center justify-center text-center" style="height:120px; min-height:120px; max-height:120px; overflow:hidden;">
+                <div class="flex justify-center" style="max-width:100%; overflow:hidden;">
+                    <a href="//af.moshimo.com/af/c/click?a_id=5814080&p_id=54&pc_id=54&pl_id=1227" rel="nofollow" referrerpolicy="no-referrer-when-downgrade" attributionsrc><img src="//image.moshimo.com/af-img/0032/000000001227.gif" width="380" height="60" style="border:none; max-width:100%; height:auto;" alt="広告"></a><img src="//i.moshimo.com/af/i/impression?a_id=5814080&p_id=54&pc_id=54&pl_id=1227" width="1" height="1" style="border:none;" loading="lazy" alt="">
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-gray-100 border-t">
+            <div class="container mx-auto px-6 py-6 text-center">
+                <p class="text-xs text-gray-500 mb-2">
+                    <a href="/court-manual" class="underline">使い方マニュアル</a>
+                    ｜
+                    <a href="/court-disclaimer" class="underline">免責事項</a>
+                    ｜
+                    <a href="/admin" class="underline">管理者画面</a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    console.log('Script execution started...');
+    // ===== 共有の状態（宣言は1回だけ） =====
+    let previousRestingPlayers = [];
+    let forcedRestPlayers = [];
+    let removedPlayers = [];
+    let currentRestingPlayers = [];
+    let playHistory = {};
+    let restWeight = {};
+    let assignmentHistory = [];
+    let isProcessing = false;
+    const MAX_HISTORY_DEPTH = 3;
+    // ===== モードと共有レイヤー =====
+    let MODE = 'anon'; // anon=番号モード（数字・全体共有）/ member=名前モード（名簿・団体共有）
+    let ME = null;
+    let v2version = 0;
+    let v2courtMode = 'auto';
+    let v2applying = false;
+    let v2lastAssignment = null;
+    let v2members = [];
+
+    function stateEndpoint() {
+        return MODE === 'member' ? '/api/court-v2/state' : '/api/anon/state';
+    }
+
+    function showDebug(message) {
+        console.log('Debug:', message);
+    }
+
+    function showError(message) {
+        const errorMessage = document.getElementById('errorMessage');
+        if (errorMessage) {
+            errorMessage.textContent = message;
+            errorMessage.classList.remove('hidden');
+            errorMessage.scrollIntoView({ behavior: 'smooth' });
+        }
+        console.error('Error:', message);
+        isProcessing = false;
+    }
+
+    function hideError() {
+        const errorMessage = document.getElementById('errorMessage');
+        if (errorMessage) {
+            errorMessage.classList.add('hidden');
+        }
+    }
+
+    function assignCourts() {
+        if (isProcessing) {
+            console.log('処理中のため実行をスキップします');
+            return;
+        }
+        isProcessing = true;
+
+        try {
+            showDebug('コート振り分け処理を開始します');
+
+            const playerCountElement = document.getElementById('playerCount');
+            const courtCountElement = document.getElementById('courtCount');
+            const courtsContainer = document.getElementById('courtsContainer');
+
+            if (!playerCountElement || !courtCountElement || !courtsContainer) {
+                throw new Error('必要なDOM要素が見つかりません');
+            }
+
+            const playerCount = parseInt(playerCountElement.value) || 0;
+            let courtCount = parseInt(courtCountElement.value) || 1;
+
+            const allPlayers = Array.from({length: playerCount}, (_, i) => i + 1);
+            const activePlayerPool = allPlayers.filter(p => !removedPlayers.includes(p));
+            showDebug(`参加者数: ${playerCount}, 除外者: ${removedPlayers.length}人, 実質参加者: ${activePlayerPool.length}人`);
+
+            // 入力値検証（文言だけモードで変える）
+            if (playerCount < 4 || playerCount > 40) {
+                showError(MODE === 'member'
+                    ? '参加者が足りません。メンバー画面で4名以上を参加にしてください。'
+                    : '参加者数は4以上で入力してください。');
+                return;
+            }
+            if (courtCount < 1 || courtCount > 3) {
+                showError('コート数は1以上3以下で入力してください。');
+                return;
+            }
+            // 申告休憩者を考慮した実効参加者数
+            const effectivePlayerCount = activePlayerPool.length - forcedRestPlayers.length;
+            // コート数：固定のときは入力値を尊重し、自動のときだけ人数で決める
+            if (v2courtMode === 'manual') {
+                courtCount = parseInt(courtCountElement.value) || 1;
+                if (courtCount < 1 || courtCount > 3) {
+                    showError('コート数は1以上3以下で入力してください。');
+                    return;
+                }
+                const minRequiredPlayers = courtCount * 4;
+                if (effectivePlayerCount < minRequiredPlayers) {
+                    showError(`参加者数が不足です。コート${courtCount}面では最低${minRequiredPlayers}人必要です。`);
+                    return;
+                }
+            } else {
+                // 参加人数からコート数を自動決定（4人未満はエラー・4〜7人→1・8〜11人→2・12人以上→3）
+                const autoCourts = effectivePlayerCount < 4 ? 0 : effectivePlayerCount < 8 ? 1 : effectivePlayerCount < 12 ? 2 : 3;
+                if (autoCourts < 1) {
+                    showError(MODE === 'member'
+                        ? '参加者が足りません。メンバー画面で4名以上を参加にしてください。'
+                        : '参加者数は4以上で入力してください。');
+                    return;
+                }
+                courtCount = autoCourts;
+                document.getElementById('courtCount').value = autoCourts;
+                const minRequiredPlayers = courtCount * 4;
+
+                if (effectivePlayerCount < minRequiredPlayers) {
+                    // コート数を自動調整
+                    const adjustedCourtCount = Math.floor(effectivePlayerCount / 4);
+                    if (adjustedCourtCount >= 1) {
+                        document.getElementById('courtCount').value = adjustedCourtCount;
+                        showDebug(`申告休憩者${forcedRestPlayers.length}人を考慮し、コート数を${courtCount}から${adjustedCourtCount}に自動調整しました`);
+                        isProcessing = false;
+                        assignCourts();
+                        return;
+                    } else {
+                        showError(`参加者数が不足です。申告休憩${forcedRestPlayers.length}人を除いて${effectivePlayerCount}人ではコートを作れません。`);
+                        return;
+                    }
+                }
+            }
+
+            hideError();
+            courtCount = parseInt(document.getElementById('courtCount').value);
+            const activePlayersCount = courtCount * 4;
+            const prevBefore = previousRestingPlayers.slice();
+
+            // ===== 旧版v3.8の計算（正本。直さない）ここから =====
+            const maxRestWeight = Object.keys(restWeight).length > 0
+                ? Math.max(...activePlayerPool.map(p => restWeight[p] || 0))
+                : 0;
+            activePlayerPool.forEach(p => {
+                if (playHistory[p] === undefined) {
+                    playHistory[p] = 0;
+                    restWeight[p] = maxRestWeight;
+                }
+            });
+
+            const availableCandidates = activePlayerPool.filter(p => !forcedRestPlayers.includes(p));
+
+            const shuffledCandidates = [...availableCandidates];
+            for (let i = shuffledCandidates.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffledCandidates[i], shuffledCandidates[j]] = [shuffledCandidates[j], shuffledCandidates[i]];
+            }
+
+            const sortedCandidates = shuffledCandidates.sort((a, b) => {
+                const aPlay = playHistory[a] || 0;
+                const bPlay = playHistory[b] || 0;
+                const aIsNew = aPlay === 0;
+                const bIsNew = bPlay === 0;
+                if (aIsNew !== bIsNew) return aIsNew ? -1 : 1;
+
+                const aWeight = restWeight[a] || 0;
+                const bWeight = restWeight[b] || 0;
+                if (aWeight !== bWeight) return bWeight - aWeight;
+
+                if (aPlay !== bPlay) return aPlay - bPlay;
+
+                const aLastRest = previousRestingPlayers.includes(a);
+                const bLastRest = previousRestingPlayers.includes(b);
+                if (aLastRest !== bLastRest) return aLastRest ? -1 : 1;
+
+                return 0;
+            });
+
+            let courtPlayers, newRestingPlayers;
+
+            for (let depth = MAX_HISTORY_DEPTH; depth >= 1; depth--) {
+                let attempts = 0;
+                let found = false;
+                let forbiddenPairs = new Set();
+                for (let i = 0; i < Math.min(depth, assignmentHistory.length); i++) {
+                    const pastRound = assignmentHistory[i];
+                    if (pastRound && pastRound.courtAssignments) {
+                        const pairs = getCurrentPairs(pastRound.courtAssignments.flat(), pastRound.courtCount);
+                        pairs.forEach(p => forbiddenPairs.add(p));
+                    }
+                }
+
+                while (attempts < 50) {
+                    const selected = sortedCandidates.slice(0, activePlayersCount);
+                    const naturalResting = sortedCandidates.slice(activePlayersCount);
+                    const tryRestingPlayers = [...forcedRestPlayers, ...naturalResting];
+
+                    const tryCourtPlayers = [...selected];
+                    for (let i = tryCourtPlayers.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [tryCourtPlayers[i], tryCourtPlayers[j]] = [tryCourtPlayers[j], tryCourtPlayers[i]];
+                    }
+
+                    if (!hasDuplication(tryCourtPlayers, courtCount, forbiddenPairs)) {
+                        courtPlayers = tryCourtPlayers;
+                        newRestingPlayers = tryRestingPlayers;
+                        found = true;
+                        break;
+                    }
+                    attempts++;
+                }
+                if (found) break;
+
+                if (depth === 1 && !found) {
+                    courtPlayers = sortedCandidates.slice(0, activePlayersCount);
+                    newRestingPlayers = [...forcedRestPlayers, ...sortedCandidates.slice(activePlayersCount)];
+                }
+            }
+
+            if (!courtPlayers) { isProcessing = false; return; }
+
+            courtPlayers.forEach(p => playHistory[p] = (playHistory[p] || 0) + 1);
+            newRestingPlayers.forEach(p => restWeight[p] = (restWeight[p] || 0) + 1);
+            previousRestingPlayers = newRestingPlayers.filter(p => !forcedRestPlayers.includes(p));
+            currentRestingPlayers = newRestingPlayers;
+            forcedRestPlayers = [];
+            // ===== 旧版v3.8の計算ここまで =====
+
+            showDebug(`今回休憩: [${newRestingPlayers.join(', ')}]`);
+            const consecutiveRest = newRestingPlayers.filter(p => prevBefore.includes(p));
+            if (consecutiveRest.length > 0) {
+                console.warn(`連続休憩発生: [${consecutiveRest.join(', ')}]`);
+            }
+            showDebug(`コートプレイヤー: ${courtPlayers.length}名, 休憩プレイヤー: ${currentRestingPlayers.length}名`);
+
+            renderCourts(courtCount, courtPlayers, newRestingPlayers);
+            v2lastAssignment = {courtCount: courtCount, courtPlayers: courtPlayers.slice()};
+
+            const courtAssignments = [];
+            for (let i = 0; i < courtCount; i++) courtAssignments.push(courtPlayers.slice(i * 4, i * 4 + 4));
+            addToHistory(courtPlayers, newRestingPlayers, courtAssignments);
+
+            updateRestHistoryDisplay();
+            updateRemovedPlayersDisplay();
+            saveState('assign');
+            if (MODE === 'member') v2recordParticipation();
+            v2renderChips();
+
+            setTimeout(() => {
+                courtsContainer.classList.add('shuffle-animation');
+                setTimeout(() => {
+                    courtsContainer.classList.remove('shuffle-animation');
+                }, 600);
+            }, 50);
+
+            isProcessing = false;
+
+        } catch (error) {
+            console.error('処理エラー:', error);
+            showError('処理中にエラーが発生しました: ' + error.message);
+            isProcessing = false;
+        }
+    }
+
+    function hasDuplication(players, courtCount, forbiddenPairs) {
+        const current = getCurrentPairs(players, courtCount);
+        for (const p of current) if (forbiddenPairs.has(p)) return true;
+        return false;
+    }
+
+    // 現在のコートのペア（旧版の数値ソート。計算の正本）
+    function getCurrentPairs(players, courtCount) {
+        const pairs = [];
+        for (let i = 0; i < courtCount; i++) {
+            const s = i * 4;
+            if (players.length >= s + 4) {
+                pairs.push([players[s], players[s+1]].sort((a,b)=>a-b).join('-'));
+                pairs.push([players[s+2], players[s+3]].sort((a,b)=>a-b).join('-'));
+            }
+        }
+        return pairs;
+    }
+
+    // 対戦カード表示（新版の見た目。降順＝奥側→手前）
+    function renderCourts(courtCount, courtPlayers, restingPlayers = []) {
+        const courtsContainer = document.getElementById('courtsContainer');
+        courtsContainer.innerHTML = '';
+
+        let displayOrder = [];
+        for (let n = courtCount; n >= 1; n--) displayOrder.push(n);
+
+        displayOrder.forEach((courtNumber, index) => {
+            const startIndex = (courtNumber - 1) * 4;
+            const courtPlayerGroup = courtPlayers.slice(startIndex, startIndex + 4);
+
+            if (courtPlayerGroup.length === 4) {
+                const courtDiv = document.createElement('div');
+                const colorClass = 'court-' + (((courtNumber - 1) % 3) + 1);
+                courtDiv.className = `court ${colorClass} text-white rounded-lg p-3 shadow slide-in`;
+                courtDiv.style.animationDelay = `${index * 0.1}s`;
+
+                courtDiv.innerHTML = createCourtHTML(courtNumber, courtPlayerGroup);
+                courtsContainer.appendChild(courtDiv);
+            } else {
+                console.warn(`コート${courtNumber}のプレイヤー数が不足: ${courtPlayerGroup.length}名`);
+            }
+        });
+
+        // その回のお休みをコートの下に表示
+        if (restingPlayers.length > 0) {
+            const restDiv = document.createElement('div');
+            restDiv.className = 'bg-white rounded-lg p-3 shadow text-center';
+            restDiv.innerHTML = '<div class="text-sm font-bold text-gray-600 mb-1">この回のお休み</div><div class="flex flex-wrap gap-2 justify-center">'
+                + restingPlayers.map(p => '<span class="waiting-player px-4 py-2 rounded-full font-bold text-sm shadow-md">' + v2name(p) + '</span>').join('')
+                + '</div>';
+            courtsContainer.appendChild(restDiv);
+        }
+    }
+
+    function createCourtHTML(courtNumber, players) {
+        const courtTitle = ('コート' + courtNumber);
+        const badge = function(p) {
+            return '<div class="player-badge text-gray-900 px-2 py-0.5 rounded-lg font-black text-3xl shadow w-full text-center leading-tight break-words">' + v2name(p) + '</div>';
+        };
+
+        return `
+            <div class="flex items-center justify-around gap-2" role="group" aria-label="${courtTitle}">
+                <div class="flex flex-col gap-2 items-stretch flex-1">
+                    ${badge(players[0])}
+                    ${badge(players[1])}
+                </div>
+                <div class="text-center shrink-0">
+                    <div class="text-3xl font-black leading-none mb-1">${courtNumber}</div>
+                    <div class="inline-block bg-white bg-opacity-20 rounded-full px-3 py-1 text-base font-bold">VS</div>
+                </div>
+                <div class="flex flex-col gap-2 items-stretch flex-1">
+                    ${badge(players[2])}
+                    ${badge(players[3])}
+                </div>
+            </div>
+        `;
+    }
+
+    // 旧枠は廃止（コート下の「この回のお休み」に一本化）。呼び出し側はそのまま。
+    function renderWaitingArea(restingPlayers) {
+        return;
+    }
+
+    // 履歴追加（旧版形式。courtAssignmentsは重複回避に必須）
+    function addToHistory(activePlayers, restingPlayers, courtAssignments) {
+        assignmentHistory.unshift({
+            timestamp: new Date().toLocaleTimeString(),
+            activePlayers, restingPlayers, courtAssignments,
+            courtCount: parseInt(document.getElementById('courtCount').value)
+        });
+        if (assignmentHistory.length > 10) assignmentHistory.pop();
+        updateHistoryDisplay();
+    }
+
+    function updateHistoryDisplay() {
+        const historyContainer = document.getElementById('historyContainer');
+        const historyCount = document.getElementById('historyCount');
+
+        historyCount.textContent = `${assignmentHistory.length}件`;
+        historyContainer.innerHTML = assignmentHistory
+            .map((entry, index) => `
+                <div class="bg-gray-50 rounded-lg p-4 ${index === 0 ? 'border-2 border-orange-200' : ''} slide-in">
+                    <div class="text-sm text-orange-600 mb-2">
+                        🕒 ${entry.timestamp}
+                        ${entry.isForced ? '<span class="ml-2 bg-red-100 text-red-800 px-2 py-1 rounded-full text-xs">申告休憩</span>' : ''}
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-orange-700 mb-2">お休み実績</h4>
+                        <div class="flex flex-wrap gap-2">
+                            ${(entry.restingPlayers || []).map(p =>
+                                `<span class="bg-orange-100 text-orange-800 px-2 py-1 rounded text-sm">${v2name(p)}</span>`
+                            ).join('')}
+                        </div>
+                    </div>
+                </div>
+            `)
+            .join('');
+    }
+
+    function resetAll() {
+        isProcessing = false;
+        previousRestingPlayers = [];
+        forcedRestPlayers = [];
+        if (MODE !== 'member') removedPlayers = []; // 番号モードは帰宅も消す（旧版通り）。名前モードは名簿が正本
+        currentRestingPlayers = [];
+        playHistory = {};
+        restWeight = {};
+
+        document.getElementById('courtsContainer').innerHTML = '';
+        const removeInputEl = document.getElementById('removePlayerInput');
+        if (removeInputEl) removeInputEl.value = '';
+
+        assignmentHistory = [];
+        v2lastAssignment = null; // 消し忘れると他端末が古い対戦カードを再表示する
+        updateHistoryDisplay();
+        hideError();
+
+        updateRestHistoryDisplay();
+        saveState('reset-local');
+        updateRemovedPlayersDisplay();
+        v2renderChips();
+        v2syncRosterCount();
+        showDebug('リセット完了');
+    }
+
+    function updateRemovedPlayersDisplay() {
+        const removedPlayersList = document.getElementById('removedPlayersList');
+        if (!removedPlayersList) return;
+        if (removedPlayers.length === 0) {
+            removedPlayersList.textContent = 'なし';
+        } else {
+            removedPlayersList.textContent = removedPlayers.sort((a, b) => a - b).map(v2name).join(', ');
+        }
+    }
+
+    // 途中帰宅（番号モード：番号入力。名前モード：メンバー画面の参加切替を使う）
+    function removePlayer() {
+        const removeInput = document.getElementById('removePlayerInput');
+        if (!removeInput || document.getElementById('v2anonRest').classList.contains('hidden')) {
+            showError('途中帰宅はメンバー画面で参加を外してください。');
+            return;
+        }
+        const val = parseInt(removeInput.value);
+        if (val && !removedPlayers.includes(val)) {
+            removedPlayers.push(val);
+            updateRemovedPlayersDisplay();
+            saveState('remove');
+        }
+        removeInput.value = '';
+    }
+
+    // チップ・申告休憩（会員用。番号ベースの既存ロジック）
+    function forcePlayerToRest(playerNumber) {
+        const playerCount = parseInt(document.getElementById('playerCount').value);
+        const courtCount = parseInt(document.getElementById('courtCount').value);
+        if (playerNumber === undefined || playerNumber === null) {
+            showError('申告休憩は今日の参加者をタップしてください。');
+            return;
+        }
+        playerNumber = parseInt(playerNumber);
+
+        const requiredPlayers = courtCount * 4;
+        const maxRestPlayers = playerCount - requiredPlayers;
+
+        if (isNaN(playerNumber) || playerNumber < 1 || playerNumber > playerCount) {
+            showError('メンバー名簿の状態が変わっています。画面を確認してください。');
+            return;
+        }
+
+        if (forcedRestPlayers.includes(playerNumber)) {
+            showDebug(`プレイヤー${playerNumber}は既に申告休憩中です`);
+            return;
+        }
+        if (maxRestPlayers <= 0) {
+            const adjustedCourtCount = Math.floor((playerCount - 1) / 4);
+            if (adjustedCourtCount >= 1 && adjustedCourtCount < courtCount) {
+                document.getElementById('courtCount').value = adjustedCourtCount;
+                showDebug(`コート数を${courtCount}から${adjustedCourtCount}に自動調整しました`);
+                forcePlayerToRest(playerNumber);
+                return;
+            } else {
+                showError(`参加者数が不足です。コート${courtCount}面では最低${requiredPlayers}人必要です。`);
+                return;
+            }
+        }
+
+        if (forcedRestPlayers.length >= maxRestPlayers) {
+            const oldPlayer = forcedRestPlayers.shift();
+            previousRestingPlayers = previousRestingPlayers.filter(p => p !== oldPlayer);
+            showDebug(`申告休憩者を入れ替えました: ${oldPlayer} → ${playerNumber}`);
+        }
+
+        forcedRestPlayers.push(playerNumber);
+
+        const timestamp = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+        assignmentHistory.unshift({
+            timestamp,
+            restingPlayers: [playerNumber],
+            isForced: true
+        });
+
+        updateHistoryDisplay();
+        renderWaitingArea([...new Set([...previousRestingPlayers, ...forcedRestPlayers])]);
+
+        if (forcedRestPlayers.length <= maxRestPlayers) {
+            showDebug(`プレイヤー${playerNumber}を申告休憩に追加しました（${forcedRestPlayers.length}/${maxRestPlayers}人）`);
+        }
+        updateRestHistoryDisplay();
+        saveState('chip-rest-on');
+    }
+
+    function clearForcedRest() {
+        forcedRestPlayers = [];
+        updateRestHistoryDisplay();
+        saveState('rest-clear');
+        showDebug('申告休憩をクリアしました');
+    }
+
+    function updateRestHistoryDisplay() {
+        const playerCount = parseInt(document.getElementById('playerCount').value) || 4;
+        const restHistoryList = document.getElementById('restHistoryList');
+        if (restHistoryList) {
+            const validHistory = [];
+            for (let i = 1; i <= playerCount; i++) {
+                if (playHistory[i] > 0) {
+                    validHistory.push(`${v2name(i)}(プレイ${playHistory[i]}回)`);
+                }
+            }
+            if (validHistory.length === 0) {
+                restHistoryList.textContent = 'なし';
+            } else {
+                restHistoryList.textContent = validHistory.join(', ');
+            }
+        }
+
+        const forcedRestList = document.getElementById('forcedRestList');
+        if (forcedRestList) {
+            if (forcedRestPlayers.length === 0) {
+                forcedRestList.textContent = 'なし';
+            } else {
+                forcedRestList.textContent = forcedRestPlayers.sort((a, b) => a - b).map(v2name).join(', ');
+            }
+        }
+    }
+
+    // ===== 共有レイヤー（サーバーは状態保存に専念・計算はクライアントのまま） =====
+    function v2setCourtMode(mode) {
+        v2courtMode = (mode === 'manual') ? 'manual' : 'auto';
+        const radios = document.querySelectorAll('input[name="courtMode"]');
+        radios.forEach(function(r) { r.checked = (r.value === v2courtMode); });
+        saveState('mode');
+    }
+
+    function updateV2SyncStatus(t) {
+        const el = document.getElementById('v2syncStatus');
+        if (el) el.textContent = t;
+    }
+
+    function collectState() {
+        const pc = parseInt(document.getElementById('playerCount').value);
+        const cc = parseInt(document.getElementById('courtCount').value);
+        return {
+            playerCount: isNaN(pc) ? 0 : pc,
+            courtCount: isNaN(cc) ? 1 : Math.max(1, Math.min(3, cc)),
+            courtMode: v2courtMode,
+            playHistory: playHistory,
+            restWeight: restWeight,
+            previousRestingPlayers: previousRestingPlayers,
+            forcedRestPlayers: forcedRestPlayers,
+            removedPlayers: removedPlayers,
+            currentRestingPlayers: currentRestingPlayers,
+            assignmentHistory: assignmentHistory,
+            lastAssignment: v2lastAssignment
+        };
+    }
+
+    function applyState(s) {
+        if (!s) return;
+        v2applying = true;
+        try {
+            document.getElementById('playerCount').value = (s.playerCount != null ? s.playerCount : 0);
+            document.getElementById('courtCount').value = Math.max(1, Math.min(3, s.courtCount || 1));
+            v2courtMode = (s.courtMode === 'manual') ? 'manual' : 'auto';
+            document.querySelectorAll('input[name="courtMode"]').forEach(function(r) { r.checked = (r.value === v2courtMode); });
+            playHistory = s.playHistory || {};
+            restWeight = s.restWeight || {};
+            previousRestingPlayers = s.previousRestingPlayers || [];
+            forcedRestPlayers = s.forcedRestPlayers || [];
+            removedPlayers = s.removedPlayers || [];
+            currentRestingPlayers = s.currentRestingPlayers || [];
+            assignmentHistory = s.assignmentHistory || [];
+            v2lastAssignment = s.lastAssignment || null;
+            hideError();
+            if (v2lastAssignment && v2lastAssignment.courtPlayers) {
+                renderCourts(v2lastAssignment.courtCount, v2lastAssignment.courtPlayers, currentRestingPlayers);
+                renderWaitingArea(currentRestingPlayers);
+            } else {
+                document.getElementById('courtsContainer').innerHTML = '';
+                renderWaitingArea(currentRestingPlayers);
+            }
+            updateHistoryDisplay();
+            updateRemovedPlayersDisplay();
+            updateRestHistoryDisplay();
+            updateV2SyncStatus('表示OK');
+            v2renderChips();
+            v2syncRosterCount();
+        } finally {
+            v2applying = false;
+        }
+    }
+
+    function saveState(operation) {
+        if (v2applying) return;
+        updateV2SyncStatus('保存中…');
+        fetch(stateEndpoint(), {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({state: collectState(), operation: operation || null})
+        }).then(function(r) { return r.json(); }).then(function(d) {
+            if (d && d.success && d.data) {
+                v2version = d.data.version;
+                updateV2SyncStatus('表示OK');
+            }
+        }).catch(function(e) {
+            console.error(e);
+            updateV2SyncStatus('保存失敗');
+        });
+    }
+
+    function loadState() {
+        fetch(stateEndpoint(), {headers: {'Accept': 'application/json'}})
+        .then(function(r) { return r.json(); }).then(function(d) {
+            if (d && d.success && d.data) {
+                v2version = d.data.version;
+                applyState(d.data.state);
+            }
+        }).catch(function(e) { console.error(e); });
+    }
+
+    function pollState() {
+        fetch(stateEndpoint() + '?version=' + v2version, {headers: {'Accept': 'application/json'}})
+        .then(function(r) { return r.json(); }).then(function(d) {
+            if (!d || !d.success) return;
+            if (d.unchanged) return;
+            if (d.data) {
+                v2version = d.data.version;
+                applyState(d.data.state);
+            } else {
+                // 他端末でリセットされた場合はこちらもクリア（再保存はしない）
+                v2version = 0;
+                v2applying = true;
+                try {
+                    resetAll();
+                    removedPlayers = [];
+                    updateRemovedPlayersDisplay();
+                } finally {
+                    v2applying = false;
+                }
+                updateV2SyncStatus('表示OK');
+            }
+        }).catch(function(e) { console.error(e); });
+    }
+
+    function undoState() {
+        fetch('/api/court-v2/undo', {
+            method: 'POST',
+            headers: {'Accept': 'application/json'}
+        }).then(function(r) { return r.json().then(function(b) { return {ok: r.ok, b: b}; }); }).then(function(res) {
+            if (res.ok && res.b.success && res.b.data) {
+                v2version = res.b.data.version;
+                applyState(res.b.data.state);
+            } else {
+                showError((res.b && res.b.message) || 'UNDOできませんでした。');
+            }
+        }).catch(function(e) { showError('UNDO中にエラー: ' + e.message); });
+    }
+
+    function logoutFlow() {
+        // 名前モードのログアウト時は共有状態を消してから抜ける（現行仕様）
+        updateV2SyncStatus('ログアウト中…');
+        fetch('/api/court-v2/reset', {
+            method: 'POST',
+            headers: {'Accept': 'application/json'}
+        }).catch(function(e) { console.error(e); })
+        .finally(function() {
+            fetch('/api/logout', {
+                method: 'POST',
+                headers: {'Accept': 'application/json'}
+            }).catch(function(e) { console.error(e); })
+            .finally(function() { location.href = '/login'; });
+        });
+    }
+
+    function resetState() {
+        if (!confirm('コートの状態をリセットしますか？')) return;
+        if (MODE === 'member') {
+            fetch('/api/court-v2/reset', {
+                method: 'POST',
+                headers: {'Accept': 'application/json'}
+            }).then(function() { v2loadMembers(); }).catch(function(e) { console.error(e); });
+            // ローカルのresetAllは保存を伴うため適用フラグで抑制する
+            v2applying = true;
+            try {
+                resetAll();
+            } finally {
+                v2applying = false;
+            }
+            v2version = 0;
+            updateV2SyncStatus('リセット済み');
+        } else {
+            // 番号モードは空状態を保存して他端末にも伝える（旧版通り）
+            resetAll();
+            updateV2SyncStatus('リセット済み');
+        }
+    }
+
+    // ===== 名簿レイヤー（名前モードのみ） =====
+    // 振り分けエンジン自体は番号ベースのまま。名簿順(参加中のみ)→番号(1..N)に写像して表示する。
+    // 注意: 名簿の並び・参加状態をセッション途中で変えると番号対応がずれる。セッション開始前に確定する運用とする。
+    function v2esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+            return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+        });
+    }
+    function v2activeRoster() {
+        return v2members.filter(function(m) { return m.is_active; });
+    }
+    function v2rosterMode() {
+        return v2members.length > 0;
+    }
+    // 番号→表示名。番号モードは数字のまま、名前モードは名簿名（対応者がいなければ従来通り「プレイヤーN」）
+    function v2name(n) {
+        if (MODE !== 'member') return String(n);
+        const idx = Number(n) - 1;
+        const roster = v2activeRoster();
+        if (v2rosterMode() && roster[idx]) return roster[idx].name;
+        return 'プレイヤー' + n;
+    }
+    function v2stepCourt(delta) {
+        const el = document.getElementById('courtCount');
+        if (!el) return;
+        const cur = parseInt(el.value) || 1;
+        el.value = Math.max(1, Math.min(3, cur + delta));
+    }
+    function switchV2Tab(name) {
+        if (name === 'members' && MODE !== 'member') name = 'main';
+        ['main', 'members', 'history'].forEach(function(t) {
+            const panel = document.getElementById('v2panel-' + t);
+            if (panel) panel.classList.toggle('hidden', t !== name);
+            const btn = document.getElementById('v2tabbtn-' + t);
+            if (!btn) return;
+            const active = t === name;
+            btn.classList.toggle('text-emerald-700', active);
+            btn.classList.toggle('text-gray-500', !active);
+            btn.classList.toggle('border-emerald-600', active);
+            btn.classList.toggle('border-transparent', !active);
+        });
+        window.scrollTo({top: 0});
+    }
+    function v2showMemberError(msg) {
+        const el = document.getElementById('v2memberError');
+        if (!msg) { el.classList.add('hidden'); return; }
+        el.textContent = msg;
+        el.classList.remove('hidden');
+    }
+    // 公開IDの変化を見て古い画面を検知する（30秒ごと）
+    let v2appVersion = null;
+    function v2checkUpdate() {
+        fetch('/api/health', {headers: {'Accept': 'application/json'}})
+        .then(function(r) { return r.json(); }).then(function(d) {
+            if (!d || !d.version) return;
+            if (v2appVersion === null) {
+                v2appVersion = d.version;
+            } else if (v2appVersion !== d.version) {
+                document.getElementById('v2updateBanner').classList.remove('hidden');
+            }
+        }).catch(function(e) { console.error(e); });
+    }
+    let v2tabAutoSwitched = false; // 名簿空のときだけ最初にメンバー画面へ
+    function v2recordParticipation() {
+        if (MODE !== 'member') return;
+        const ids = v2activeRoster().map(function(m) { return m.id; });
+        if (ids.length === 0) return;
+        fetch('/api/court-v2/members/participated', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({ids: ids})
+        }).then(function() { v2loadMembers(); }).catch(function(e) { console.error(e); });
+    }
+    function v2loadMembers() {
+        if (MODE !== 'member') return;
+        fetch('/api/court-v2/members', {headers: {'Accept': 'application/json'}})
+        .then(function(r) { return r.json(); }).then(function(d) {
+            if (!d || !d.success || !Array.isArray(d.data)) return;
+            const next = JSON.stringify(d.data);
+            if (next !== JSON.stringify(v2members)) {
+                v2members = d.data;
+                v2renderMembers();
+                v2renderChips();
+                v2syncRosterCount();
+            }
+            // 初回読込で参加者ゼロならメンバー画面へ（登録・参加を促す）。2回目以降は切り替えない
+            if (!v2tabAutoSwitched) {
+                v2tabAutoSwitched = true;
+                if (v2activeRoster().length === 0) switchV2Tab('members');
+            }
+        }).catch(function(e) { console.error(e); });
+    }
+    function v2syncRosterCount() {
+        if (MODE !== 'member') return;
+        // 名簿必須のため参加者数は常に名簿の参加中人数に同期する
+        const input = document.getElementById('playerCount');
+        if (!input) return;
+        input.value = v2activeRoster().length;
+    }
+    function v2renderEmptyGuide() {
+        const el = document.getElementById('v2emptyGuide');
+        if (!el) return;
+        el.classList.toggle('hidden', MODE !== 'member' ? true : v2activeRoster().length >= 4);
+    }
+    function v2renderMembers() {
+        // 管理リストの表示だけ参加回数の多い順（同数は登録順）。番号付けの裏側配列は触らない
+        const byJoin = function(a, b) { return (b.join_count || 0) - (a.join_count || 0) || a.id - b.id; };
+        const active = v2members.filter(function(m) { return m.is_active; }).sort(byJoin);
+        const inactive = v2members.filter(function(m) { return !m.is_active; }).sort(byJoin);
+        document.getElementById('v2activeCount').textContent = active.length;
+        document.getElementById('v2inactiveCount').textContent = inactive.length;
+        const row = function(m, isActive) {
+            const line = m.line_name ? ' <span class="text-sm text-gray-500">(' + v2esc(m.line_name) + ')</span>' : '';
+            return '<div class="flex items-center gap-2 bg-gray-50 rounded-lg px-3 py-2">'
+                + '<button type="button" onclick="v2toggleMember(' + m.id + ',' + (!isActive) + ')" '
+                + 'class="w-7 h-7 rounded-full font-bold text-white shrink-0 ' + (isActive ? 'bg-green-600' : 'bg-gray-300 text-gray-500') + '" '
+                + 'title="' + (isActive ? '不参加にする' : '参加にする') + '">' + (isActive ? '✓' : '＋') + '</button>'
+                + '<div class="flex-1 min-w-0 break-words font-bold text-gray-800 leading-snug"><span class="text-2xl">' + v2esc(m.name) + '</span>' + line + '</div>'
+                + '<button type="button" onclick="v2editMember(' + m.id + ')" class="text-sm text-blue-600 underline shrink-0">修正</button>'
+                + '<button type="button" onclick="v2deleteMember(' + m.id + ')" class="text-sm text-red-600 underline shrink-0">退会</button>'
+                + '</div>';
+        };
+        document.getElementById('v2activeList').innerHTML = active.length
+            ? active.map(function(m) { return row(m, true); }).join('')
+            : '<p class="text-sm text-gray-500">下のリストから参加メンバーを選んでください</p>';
+        document.getElementById('v2inactiveList').innerHTML = inactive.length
+            ? inactive.map(function(m) { return row(m, false); }).join('')
+            : '<p class="text-sm text-gray-500">未参加のメンバーはいません</p>';
+        v2renderEmptyGuide();
+    }
+    function v2renderChips() {
+        const area = document.getElementById('v2chipsArea');
+        const box = document.getElementById('v2chipsContainer');
+        if (!area || !box) return;
+        if (MODE !== 'member') { area.classList.add('hidden'); return; }
+        v2renderEmptyGuide();
+        const roster = v2activeRoster();
+        const countEl = document.getElementById('v2chipsCount');
+        if (countEl) countEl.textContent = roster.length;
+        if (!v2rosterMode() || roster.length === 0) {
+            area.classList.add('hidden');
+            box.innerHTML = '';
+        } else {
+            area.classList.remove('hidden');
+            box.innerHTML = roster.map(function(m, i) {
+                const n = i + 1;
+                const on = forcedRestPlayers.includes(n);
+                return '<button type="button" onclick="v2toggleChip(' + n + ')" '
+                    + 'class="px-4 py-2 rounded-full font-bold text-sm shadow border transition active:scale-95 '
+                    + (on ? 'bg-amber-100 text-amber-800 border-amber-400' : 'bg-white text-gray-800 border-gray-300') + '">'
+                    + v2esc(m.name) + '</button>';
+            }).join('');
+        }
+        if (roster.length === 0) {
+            // 参加者ゼロのときは古い対戦カードを出さない
+            document.getElementById('courtsContainer').innerHTML = '';
+            renderWaitingArea([]);
+        } else if (v2lastAssignment && v2lastAssignment.courtPlayers) {
+            // 名簿到着後に共有中の対戦カードを名簿表示で描き直す
+            renderCourts(v2lastAssignment.courtCount, v2lastAssignment.courtPlayers, currentRestingPlayers);
+            renderWaitingArea(currentRestingPlayers);
+        }
+        v2renderEmptyGuide();
+    }
+    function v2addMember() {
+        v2showMemberError(null);
+        const nameEl = document.getElementById('v2memberName');
+        const lineEl = document.getElementById('v2memberLine');
+        fetch('/api/court-v2/members', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({name: nameEl.value.trim(), line_name: lineEl.value.trim() || null})
+        }).then(function(r) { return r.json().then(function(b) { return {ok: r.ok, b: b}; }); }).then(function(res) {
+            if (res.ok && res.b.success) {
+                nameEl.value = '';
+                lineEl.value = '';
+                v2loadMembers();
+            } else {
+                const msg = res.b && res.b.errors && res.b.errors.name ? res.b.errors.name[0] : '登録できませんでした。';
+                v2showMemberError(msg);
+            }
+        }).catch(function(e) { v2showMemberError('登録中にエラー: ' + e.message); });
+    }
+    function v2toggleMember(id, active) {
+        fetch('/api/court-v2/members/' + id, {
+            method: 'PATCH',
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({is_active: !!active})
+        }).then(function() { v2loadMembers(); }).catch(function(e) { console.error(e); });
+    }
+    function v2editMember(id) {
+        const m = v2members.find(function(x) { return x.id === id; });
+        if (!m) return;
+        const name = prompt('新しい名前', m.name);
+        if (name === null) return;
+        const line = prompt('LINE名（任意）', m.line_name || '');
+        if (line === null) return;
+        fetch('/api/court-v2/members/' + id, {
+            method: 'PATCH',
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({name: name.trim() || m.name, line_name: line.trim() || null})
+        }).then(function() { v2loadMembers(); }).catch(function(e) { console.error(e); });
+    }
+    function v2deleteMember(id) {
+        const m = v2members.find(function(x) { return x.id === id; });
+        if (!m || !confirm('「' + m.name + '」さんを名簿から削除しますか？')) return;
+        fetch('/api/court-v2/members/' + id, {
+            method: 'DELETE',
+            headers: {'Accept': 'application/json'}
+        }).then(function() { v2loadMembers(); }).catch(function(e) { console.error(e); });
+    }
+    // チップのタップで申告休憩を切替 (番号ベースの既存ロジックを再利用)
+    function v2toggleChip(n) {
+        if (forcedRestPlayers.includes(n)) {
+            forcedRestPlayers = forcedRestPlayers.filter(function(p) { return p !== n; });
+            updateRestHistoryDisplay();
+            v2renderChips();
+            saveState('chip-rest-off');
+        } else {
+            forcePlayerToRest(n);
+            v2renderChips();
+        }
+    }
+
+    // ===== モード適用 =====
+    function applyModeUI() {
+        const member = MODE === 'member';
+        const show = function(id, on, flex) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.toggle('hidden', !on);
+            if (flex) el.classList.toggle('flex', on);
+        };
+        show('v2headMember', member);
+        show('v2headAnon', !member);
+        show('v2anonNotice', !member);
+        show('v2playerWrap', !member, true);
+        show('v2anonRest', !member);
+        show('undoWrap', member);
+        show('v2tabbtn-members', member);
+        document.getElementById('v2tabbar').classList.toggle('grid-cols-3', member);
+        document.getElementById('v2tabbar').classList.toggle('grid-cols-2', !member);
+        if (member && ME) {
+            document.getElementById('v2who').textContent = ME.name + ' / ' + ME.account_name;
+        }
+        // 広告：番号モードは表示、名前モードは団体設定に従う
+        const adOn = !member || (ME && ME.ad_enabled);
+        show('v2adWrap', !!adOn);
+        v2renderEmptyGuide();
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('ページ読み込み完了');
+
+        document.getElementById('assignBtn').addEventListener('click', assignCourts);
+        document.getElementById('resetBtn').addEventListener('click', resetState);
+        document.getElementById('undoBtn').addEventListener('click', undoState);
+        const removePlayerBtn = document.getElementById('removePlayerBtn');
+        if (removePlayerBtn) removePlayerBtn.addEventListener('click', removePlayer);
+        const forceRestBtn = document.getElementById('forceRestBtn');
+        if (forceRestBtn) forceRestBtn.addEventListener('click', function() {
+            const val = document.getElementById('forceRestPlayer').value;
+            if (val) {
+                forcedRestPlayers = val.split(',').map(n => parseInt(n.trim())).filter(n => !isNaN(n));
+                updateRestHistoryDisplay();
+                saveState('anon-rest');
+            }
+            document.getElementById('forceRestPlayer').value = '';
+        });
+        // 履歴エリアを履歴タブへ移動
+        const historyArea = document.getElementById('historyArea');
+        const historyPanel = document.getElementById('v2panel-history');
+        if (historyArea && historyPanel) {
+            historyPanel.appendChild(historyArea);
+        }
+        // ログイン状態でモードを決めてから読み込む
+        fetch('/api/me', {headers: {'Accept': 'application/json'}})
+        .then(function(r) { return r.json().then(function(b) { return {ok: r.ok, b: b}; }); })
+        .then(function(res) {
+            if (res.ok && res.b && res.b.success) {
+                MODE = 'member';
+                ME = res.b.data;
+            } else {
+                MODE = 'anon';
+                ME = null;
+            }
+            applyModeUI();
+            loadState();
+            setInterval(pollState, 3000);
+            v2checkUpdate();
+            setInterval(v2checkUpdate, 30000);
+            if (MODE === 'member') {
+                v2loadMembers();
+                setInterval(v2loadMembers, 3000);
+            }
+        }).catch(function(e) {
+            console.error(e);
+            MODE = 'anon';
+            ME = null;
+            applyModeUI();
+            loadState();
+            setInterval(pollState, 3000);
+        });
+    });
+
+    window.addEventListener('error', function(e) {
+        console.error('JavaScriptエラー:', e.error);
+        showError('システムエラーが発生しました: ' + e.message);
+    });
+    console.log('Script execution finished.');
+    </script>
+</body>
+</html>

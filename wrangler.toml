@@ -1,0 +1,14 @@
+# Cloudflare Worker（Static Assets＋API）設定
+# DBは Phase 1 で `wrangler d1 create court-db` を実行し、発行された database_id を下に記入する。
+name = "court-app"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "court-db"
+database_id = "4b43ae52-370e-4b57-b3f8-57197c18f5fd"

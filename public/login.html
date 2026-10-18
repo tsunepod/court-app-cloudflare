@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ログイン - コート振り分けツール</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="font-sans text-gray-900 antialiased">
+    <div class="w-full bg-emerald-700">
+        <div class="container mx-auto px-6 py-3 flex items-center justify-between">
+            <p class="text-white font-bold">バドミントンコート振り分けツールv2</p>
+            <a href="/court-manual" class="text-sm text-emerald-50 underline hover:text-white">使い方マニュアル</a>
+        </div>
+    </div>
+
+    <div class="min-h-screen flex flex-col sm:justify-center items-center pt-0 bg-gray-100">
+        <div class="w-full sm:max-w-md mt-1 px-6 py-4 bg-white shadow-md overflow-hidden sm:rounded-lg">
+            <div class="mb-1 rounded-lg bg-emerald-700 px-4 py-3 text-white">
+                <p class="text-sm text-emerald-50">参加メンバーから自動でコート振り分けをするツールです。サークルのアカウント名でログインしてください。</p>
+            </div>
+            <div class="mb-1">
+                <img src="/logo/Login_fig.jpg" alt="バドミントンのイメージ" class="w-full rounded-lg">
+            </div>
+            <div id="statusMsg" class="hidden mb-4 text-sm font-bold text-emerald-700"></div>
+            <div id="errorMsg" class="hidden mb-4 bg-red-600 text-white p-3 rounded-lg text-center font-bold"></div>
+            <form id="loginForm">
+                <div>
+                    <label for="account_name" class="block font-medium text-sm text-gray-700">アカウント名</label>
+                    <input id="account_name" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" type="text" name="account_name" required autofocus autocomplete="username">
+                </div>
+
+                <div class="mt-4">
+                    <label for="password" class="block font-medium text-sm text-gray-700">パスワード</label>
+                    <input id="password" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border"
+                        type="password" name="password" required autocomplete="current-password">
+                </div>
+
+                <div class="block mt-4">
+                    <label for="remember_me" class="inline-flex items-center">
+                        <input id="remember_me" type="checkbox" class="rounded border-gray-300 text-indigo-600 shadow-sm" name="remember">
+                        <span class="ms-2 text-sm text-gray-600">ログイン状態を保持する</span>
+                    </label>
+                </div>
+
+                <p class="mt-2 text-sm text-gray-600 flex items-center gap-2">
+                    <a class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-md transition active:scale-95" href="/register">新規登録</a>
+                    <a class="inline-flex items-center px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-md transition active:scale-95" href="/">番号モードに戻る</a>
+                </p>
+
+                <div class="flex items-center justify-end mt-4">
+                    <button type="submit" class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-md transition active:scale-95">
+                        ログイン
+                    </button>
+                </div>
+                <p class="mt-4 text-sm text-gray-600">パスワードを忘れた場合は管理者<a class="underline hover:text-gray-900" href="mailto:tsune_po@yahoo.co.jp">tsune_po@yahoo.co.jp</a>にお問い合わせください。</p>
+                <p class="mt-4 text-center text-xs text-gray-500">© 2026 バドミントンコート振り分けツール ／ <a class="underline hover:text-gray-900" href="/court-disclaimer">利用規約・免責事項</a></p>
+            </form>
+        </div>
+    </div>
+
+    <script>
+    function goByRole(user) {
+        location.href = user && user.is_admin ? '/admin' : '/';
+    }
+    // ログイン済みならツールへ（管理者は管理画面へ）
+    fetch('/api/me', {headers: {'Accept': 'application/json'}})
+        .then(function(r) { return r.json().then(function(b) { return {ok: r.ok, b: b}; }); })
+        .then(function(res) {
+            if (res.ok && res.b && res.b.success) goByRole(res.b.data);
+        }).catch(function() {});
+    // 登録完了メッセージ
+    if (new URLSearchParams(location.search).get('registered') === '1') {
+        const el = document.getElementById('statusMsg');
+        el.textContent = '登録できました。アカウント名とパスワードでログインしてください。';
+        el.classList.remove('hidden');
+    }
+    document.getElementById('loginForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const err = document.getElementById('errorMsg');
+        err.classList.add('hidden');
+        fetch('/api/login', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({
+                account_name: document.getElementById('account_name').value.trim(),
+                password: document.getElementById('password').value,
+                remember: document.getElementById('remember_me').checked
+            })
+        }).then(function(r) { return r.json().then(function(b) { return {ok: r.ok, b: b}; }); })
+        .then(function(res) {
+            if (res.ok && res.b.success) {
+                goByRole(res.b.data);
+            } else {
+                err.textContent = (res.b && res.b.message) || 'ログインできませんでした。';
+                err.classList.remove('hidden');
+            }
+        }).catch(function(e) {
+            err.textContent = '通信エラー: ' + e.message;
+            err.classList.remove('hidden');
+        });
+    });
+    </script>
+</body>
+</html>

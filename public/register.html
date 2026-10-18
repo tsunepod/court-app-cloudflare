@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新規登録 - コート振り分けツール</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="font-sans text-gray-900 antialiased">
+    <div class="w-full bg-emerald-700">
+        <div class="container mx-auto px-6 py-3 flex items-center justify-between">
+            <p class="text-white font-bold">バドミントンコート振り分けツールv2</p>
+            <a href="/court-manual" class="text-sm text-emerald-50 underline hover:text-white">使い方マニュアル</a>
+        </div>
+    </div>
+
+    <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-gray-100">
+        <div class="w-full sm:max-w-md mt-6 px-6 py-4 bg-white shadow-md overflow-hidden sm:rounded-lg">
+            <div class="mb-4 rounded-lg bg-emerald-700 px-4 py-3 text-white">
+                <p class="font-bold mb-1">バドミントン コート振り分けツール</p>
+                <p class="text-sm text-emerald-50">ツールを使うためのアカウント登録です。団体名とアカウント名を登録します。1サークルで1アカウントを共有します。</p>
+            </div>
+            <div id="errorMsg" class="hidden mb-4 bg-red-600 text-white p-3 rounded-lg text-center font-bold"></div>
+            <form id="registerForm">
+                <div>
+                    <label for="name" class="block font-medium text-sm text-gray-700">団体名</label>
+                    <input id="name" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" type="text" name="name" required autofocus autocomplete="organization">
+                </div>
+                <div class="mt-4">
+                    <label for="account_name" class="block font-medium text-sm text-gray-700">アカウント名</label>
+                    <input id="account_name" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" type="text" name="account_name" required autocomplete="username">
+                    <p class="mt-1 text-xs text-gray-500">ログインに使います。他の団体と重複できません。</p>
+                </div>
+                <div class="mt-4">
+                    <label for="password" class="block font-medium text-sm text-gray-700">パスワード（4文字以上）</label>
+                    <input id="password" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border"
+                        type="password" name="password" required autocomplete="new-password">
+                </div>
+                <div class="mt-4">
+                    <label for="password_confirmation" class="block font-medium text-sm text-gray-700">パスワード（確認）</label>
+                    <input id="password_confirmation" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border"
+                        type="password" name="password_confirmation" required autocomplete="new-password">
+                </div>
+                <div class="mt-4">
+                    <label for="contact_email" class="block font-medium text-sm text-gray-700">連絡用メールアドレス（任意）</label>
+                    <input id="contact_email" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" type="email" name="contact_email" autocomplete="email">
+                </div>
+                <div class="mt-4">
+                    <p class="text-sm text-gray-600 mb-2">念のため電話番号を登録してください。（任意）</p>
+                    <label for="contact_phone" class="block font-medium text-sm text-gray-700">電話番号（任意）</label>
+                    <input id="contact_phone" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm px-3 py-2 border" type="tel" name="contact_phone" autocomplete="tel">
+                </div>
+                <div class="mt-4">
+                    <label for="human_confirm" class="inline-flex items-center gap-2">
+                        <input id="human_confirm" type="checkbox" class="rounded border-gray-300" name="human_confirm">
+                        <span class="text-sm text-gray-700">私はロボットではありません</span>
+                    </label>
+                </div>
+                <!-- 人間確認の罠項目（人は空のまま。bot対策） -->
+                <div style="position:absolute;left:-9999px;" aria-hidden="true">
+                    <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+                </div>
+
+                <div class="flex items-center justify-between mt-4 border-t border-gray-200 bg-white" style="position:sticky;bottom:0;padding-top:12px;padding-bottom:12px;">
+                    <a class="underline text-sm text-gray-600 hover:text-gray-900" href="/login">
+                        登録済みの方はこちら
+                    </a>
+                    <button type="submit" class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-md transition active:scale-95">
+                        登録
+                    </button>
+                </div>
+                <p class="mt-2 text-center text-sm text-gray-600"><a class="underline hover:text-gray-900" href="/">番号モードに戻る</a></p>
+            </form>
+        </div>
+    </div>
+
+    <script>
+    // ログイン済みならツールへ（管理者は管理画面へ）
+    fetch('/api/me', {headers: {'Accept': 'application/json'}})
+        .then(function(r) { return r.json().then(function(b) { return {ok: r.ok, b: b}; }); })
+        .then(function(res) {
+            if (res.ok && res.b && res.b.success) {
+                location.href = res.b.data.is_admin ? '/admin' : '/';
+            }
+        }).catch(function() {});
+    document.getElementById('registerForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const err = document.getElementById('errorMsg');
+        err.classList.add('hidden');
+        fetch('/api/register', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({
+                name: document.getElementById('name').value.trim(),
+                account_name: document.getElementById('account_name').value.trim(),
+                password: document.getElementById('password').value,
+                password_confirmation: document.getElementById('password_confirmation').value,
+                contact_email: document.getElementById('contact_email').value.trim() || null,
+                contact_phone: document.getElementById('contact_phone').value.trim() || null,
+                human_confirm: document.getElementById('human_confirm').checked,
+                website: document.getElementById('website').value
+            })
+        }).then(function(r) { return r.json().then(function(b) { return {ok: r.ok, b: b}; }); })
+        .then(function(res) {
+            if (res.ok && res.b.success) {
+                location.href = '/login?registered=1';
+            } else {
+                let msg = (res.b && res.b.message) || '登録できませんでした。';
+                if (res.b && res.b.errors) {
+                    const first = Object.values(res.b.errors)[0];
+                    if (first && first[0]) msg = first[0];
+                }
+                err.textContent = msg;
+                err.classList.remove('hidden');
+            }
+        }).catch(function(e) {
+            err.textContent = '通信エラー: ' + e.message;
+            err.classList.remove('hidden');
+        });
+    });
+    </script>
+</body>
+</html>
