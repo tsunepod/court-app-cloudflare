@@ -20,9 +20,11 @@ describe('pages', () => {
   });
 
   it('合体アプリのトップレベルに重複宣言がない', () => {
-    const m = read('index.html').match(/<script>([\s\S]*)<\/script>/);
+    // 複数の素スクリプト（計測タグ等）があるため全ブロックを走査する
+    const blocks = [...read('index.html').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    assert.ok(blocks.length > 0, '走査対象がない');
     // トップレベルは行頭4スペース。関数内（8スペース以降）は別スコープのため対象外
-    const names = [...m[1].matchAll(/^    (?:let|const|function)\s+([A-Za-z_$][\w$]*)/gm)].map((x) => x[1]);
+    const names = blocks.flatMap((b) => [...b.matchAll(/^    (?:let|const|function)\s+([A-Za-z_$][\w$]*)/gm)].map((x) => x[1]));
     const dupes = names.filter((n, i) => names.indexOf(n) !== i);
     assert.deepEqual([...new Set(dupes)], []);
   });
@@ -47,6 +49,14 @@ describe('pages', () => {
       const html = read(f);
       assert.ok(!html.includes('匿名'), `${f} に旧呼称`);
       assert.ok(!html.includes('会員モード'), `${f} に旧呼称`);
+    }
+  });
+
+  it('全頁にGA4計測タグがある', () => {
+    for (const f of pages) {
+      const html = read(f);
+      assert.ok(html.includes('googletagmanager.com/gtag/js?id=G-7JHHD8N1E6'), `${f} に計測タグがない`);
+      assert.ok(html.includes("gtag('config', 'G-7JHHD8N1E6')"), `${f} に設定がない`);
     }
   });
 });
