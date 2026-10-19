@@ -12,3 +12,12 @@ binding = "ASSETS"
 binding = "DB"
 database_name = "court-db"
 database_id = "4b43ae52-370e-4b57-b3f8-57197c18f5fd"
+
+# 本番切替：新旧の入り口を維持したままWorkerへ向ける
+[[routes]]
+pattern = "www.bad-bbs.com"
+custom_domain = true
+
+[[routes]]
+pattern = "bad-bbs.com"
+custom_domain = true
