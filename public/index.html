@@ -312,6 +312,7 @@
     let currentRestingPlayers = [];
     let playHistory = {};
     let restWeight = {};
+    let pairCounts = {};
     let assignmentHistory = [];
     let isProcessing = false;
     const MAX_HISTORY_DEPTH = 3;
@@ -434,7 +435,7 @@
             const activePlayersCount = courtCount * 4;
             const prevBefore = previousRestingPlayers.slice();
 
-            // ===== 旧版v3.8の計算（正本。直さない）ここから =====
+            // ===== 出場者選出：旧版v3.8の計算（正本。直さない）ここから =====
             const maxRestWeight = Object.keys(restWeight).length > 0
                 ? Math.max(...activePlayerPool.map(p => restWeight[p] || 0))
                 : 0;
@@ -473,55 +474,20 @@
                 return 0;
             });
 
-            let courtPlayers, newRestingPlayers;
+            // ===== 出場者選出ここまで =====
 
-            for (let depth = MAX_HISTORY_DEPTH; depth >= 1; depth--) {
-                let attempts = 0;
-                let found = false;
-                let forbiddenPairs = new Set();
-                for (let i = 0; i < Math.min(depth, assignmentHistory.length); i++) {
-                    const pastRound = assignmentHistory[i];
-                    if (pastRound && pastRound.courtAssignments) {
-                        const pairs = getCurrentPairs(pastRound.courtAssignments.flat(), pastRound.courtCount);
-                        pairs.forEach(p => forbiddenPairs.add(p));
-                    }
-                }
+            const selected = sortedCandidates.slice(0, activePlayersCount);
+            const newRestingPlayers = [...forcedRestPlayers, ...sortedCandidates.slice(activePlayersCount)];
 
-                while (attempts < 50) {
-                    const selected = sortedCandidates.slice(0, activePlayersCount);
-                    const naturalResting = sortedCandidates.slice(activePlayersCount);
-                    const tryRestingPlayers = [...forcedRestPlayers, ...naturalResting];
-
-                    const tryCourtPlayers = [...selected];
-                    for (let i = tryCourtPlayers.length - 1; i > 0; i--) {
-                        const j = Math.floor(Math.random() * (i + 1));
-                        [tryCourtPlayers[i], tryCourtPlayers[j]] = [tryCourtPlayers[j], tryCourtPlayers[i]];
-                    }
-
-                    if (!hasDuplication(tryCourtPlayers, courtCount, forbiddenPairs)) {
-                        courtPlayers = tryCourtPlayers;
-                        newRestingPlayers = tryRestingPlayers;
-                        found = true;
-                        break;
-                    }
-                    attempts++;
-                }
-                if (found) break;
-
-                if (depth === 1 && !found) {
-                    courtPlayers = sortedCandidates.slice(0, activePlayersCount);
-                    newRestingPlayers = [...forcedRestPlayers, ...sortedCandidates.slice(activePlayersCount)];
-                }
-            }
-
-            if (!courtPlayers) { isProcessing = false; return; }
+            // ペア決め：ペアカウンタ＋未対面優先（1〜2面は全探索、3面はサンプリング）
+            const courtPlayers = bestCourtOrder(selected, courtCount);
 
             courtPlayers.forEach(p => playHistory[p] = (playHistory[p] || 0) + 1);
             newRestingPlayers.forEach(p => restWeight[p] = (restWeight[p] || 0) + 1);
+            getCurrentPairs(courtPlayers, courtCount).forEach(p => pairCounts[p] = (pairCounts[p] || 0) + 1);
             previousRestingPlayers = newRestingPlayers.filter(p => !forcedRestPlayers.includes(p));
             currentRestingPlayers = newRestingPlayers;
             forcedRestPlayers = [];
-            // ===== 旧版v3.8の計算ここまで =====
 
             showDebug(`今回休憩: [${newRestingPlayers.join(', ')}]`);
             const consecutiveRest = newRestingPlayers.filter(p => prevBefore.includes(p));
@@ -559,10 +525,129 @@
         }
     }
 
-    function hasDuplication(players, courtCount, forbiddenPairs) {
-        const current = getCurrentPairs(players, courtCount);
-        for (const p of current) if (forbiddenPairs.has(p)) return true;
-        return false;
+    // ペアキー（getCurrentPairsと同一規則。小さい番号-大きい番号）
+    function pairKey(a, b) {
+        return a < b ? a + '-' + b : b + '-' + a;
+    }
+
+    // 直近ラウンドのペア集合（申告休憩エントリは飛ばす）
+    function recentPairs(rounds) {
+        const out = new Set();
+        let seen = 0;
+        for (const entry of assignmentHistory) {
+            if (!entry || !entry.courtAssignments) continue;
+            getCurrentPairs(entry.courtAssignments.flat(), entry.courtCount).forEach(p => out.add(p));
+            if (++seen >= rounds) break;
+        }
+        return out;
+    }
+
+    // 候補ペア群の評価 [通算最大, 通算合計, 直近3R重複数]（すべて小さいほど良い）
+    function scorePairs(pairs, recent3) {
+        let mx = 0, sum = 0, recent = 0;
+        for (const p of pairs) {
+            const c = pairCounts[p] || 0;
+            if (c > mx) mx = c;
+            sum += c;
+            if (recent3.has(p)) recent++;
+        }
+        return [mx, sum, recent];
+    }
+
+    function betterScore(a, b) {
+        return (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]);
+    }
+
+    // 全ペア分割を列挙（4人→3通り、8人→105通り）
+    function allPairSplits(players) {
+        const out = [];
+        (function rec(rest, acc) {
+            if (rest.length === 0) { out.push(acc); return; }
+            const a = rest[0];
+            for (let i = 1; i < rest.length; i++) {
+                rec(rest.slice(1, i).concat(rest.slice(i + 1)), acc.concat([[a, rest[i]]]));
+            }
+        })(players.slice(), []);
+        return out;
+    }
+
+    // ペア群→コート割当の全列挙（1面→1通り、2面→3通り）
+    function allCourtSplits(pairs) {
+        if (pairs.length <= 2) return [[pairs]];
+        const first = pairs[0], rest = pairs.slice(1);
+        const out = [];
+        for (let i = 0; i < rest.length; i++) {
+            out.push([[first, rest[i]], rest.filter((_, j) => j !== i)]);
+        }
+        return out;
+    }
+
+    // コート割当→表示順（ペア内容は不変。並びだけランダム）
+    function courtsToOrder(courts) {
+        const flat = [];
+        const cs = courts.slice();
+        for (let i = cs.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [cs[i], cs[j]] = [cs[j], cs[i]];
+        }
+        for (const court of cs) {
+            const ps = court.slice();
+            if (Math.random() < 0.5) [ps[0], ps[1]] = [ps[1], ps[0]];
+            for (const pair of ps) {
+                const pr = pair.slice();
+                if (Math.random() < 0.5) [pr[0], pr[1]] = [pr[1], pr[0]];
+                flat.push(pr[0], pr[1]);
+            }
+        }
+        return flat;
+    }
+
+    // 未対面優先のペア決め：直前Rと重ならない候補の中で評価最小のものを選ぶ（同点はランダム）
+    function bestCourtOrder(selected, courtCount) {
+        const recent3 = recentPairs(MAX_HISTORY_DEPTH);
+        const prevPairs = recentPairs(1);
+        const sharesPrev = (keys) => keys.some((p) => prevPairs.has(p));
+        if (selected.length <= 8) {
+            // 全探索（1面→3通り、2面→315通り）
+            const splits = allPairSplits(selected);
+            for (let i = splits.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [splits[i], splits[j]] = [splits[j], splits[i]];
+            }
+            const cands = [];
+            for (const pairs of splits) {
+                for (const courts of allCourtSplits(pairs)) {
+                    cands.push({ courts, keys: courts.flat().map(([a, b]) => pairKey(a, b)) });
+                }
+            }
+            // 直前R回避が可能な限り優先（不可能な場合のみ全体から選ぶ）
+            const feasible = cands.filter((c) => !sharesPrev(c.keys));
+            const pool = feasible.length > 0 ? feasible : cands;
+            let best = pool[0], bestScore = scorePairs(best.keys, recent3);
+            for (const c of pool) {
+                const s = scorePairs(c.keys, recent3);
+                if (betterScore(s, bestScore) < 0) { bestScore = s; best = c; }
+            }
+            return courtsToOrder(best.courts);
+        }
+        // 3面（12人）は候補が約15万通りのためランダムサンプリング
+        let best = null, bestScore = null, bestAny = null, bestAnyScore = null;
+        for (let t = 0; t < 2000; t++) {
+            const order = selected.slice();
+            for (let i = order.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [order[i], order[j]] = [order[j], order[i]];
+            }
+            const keys = getCurrentPairs(order, courtCount);
+            const s = scorePairs(keys, recent3);
+            if (!sharesPrev(keys) && (bestScore === null || betterScore(s, bestScore) < 0)) {
+                bestScore = s;
+                best = order;
+                if (s[0] === 0 && s[1] === 0 && s[2] === 0) break;
+            }
+            if (bestAnyScore === null || betterScore(s, bestAnyScore) < 0) { bestAnyScore = s; bestAny = order; }
+        }
+        return best !== null ? best : bestAny;
     }
 
     // 現在のコートのペア（旧版の数値ソート。計算の正本）
@@ -687,6 +772,7 @@
         currentRestingPlayers = [];
         playHistory = {};
         restWeight = {};
+        pairCounts = {};
 
         document.getElementById('courtsContainer').innerHTML = '';
         const removeInputEl = document.getElementById('removePlayerInput');
@@ -847,6 +933,7 @@
             courtMode: v2courtMode,
             playHistory: playHistory,
             restWeight: restWeight,
+            pairCounts: pairCounts,
             previousRestingPlayers: previousRestingPlayers,
             forcedRestPlayers: forcedRestPlayers,
             removedPlayers: removedPlayers,
@@ -866,6 +953,7 @@
             document.querySelectorAll('input[name="courtMode"]').forEach(function(r) { r.checked = (r.value === v2courtMode); });
             playHistory = s.playHistory || {};
             restWeight = s.restWeight || {};
+            pairCounts = s.pairCounts || {};
             previousRestingPlayers = s.previousRestingPlayers || [];
             forcedRestPlayers = s.forcedRestPlayers || [];
             removedPlayers = s.removedPlayers || [];

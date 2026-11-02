@@ -19,6 +19,19 @@ describe('pages', () => {
     assert.ok(saveAt > clearAt, '保存より先にクリアすること');
   });
 
+  it('ペアカウンタはリセットで消去・状態に同期される', () => {
+    const s = read('index.html');
+    const resetBody = s.match(/function resetAll\(\) \{([\s\S]*?)\n    \}/)[1];
+    const clearAt = resetBody.indexOf('pairCounts = {}');
+    const saveAt = resetBody.indexOf('saveState(');
+    assert.ok(clearAt >= 0, 'pairCounts のクリアがない');
+    assert.ok(saveAt > clearAt, '保存より先にクリアすること');
+    const collectBody = s.match(/function collectState\(\) \{([\s\S]*?)\n    \}/)[1];
+    assert.ok(collectBody.includes('pairCounts'), 'collectStateにpairCountsがない');
+    const applyBody = s.match(/function applyState\(s\) \{([\s\S]*?)\n    \}/)[1];
+    assert.ok(applyBody.includes('pairCounts'), 'applyStateにpairCountsがない');
+  });
+
   it('合体アプリのトップレベルに重複宣言がない', () => {
     // 複数の素スクリプト（計測タグ等）があるため全ブロックを走査する
     const blocks = [...read('index.html').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
