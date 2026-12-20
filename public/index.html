@@ -307,6 +307,7 @@
     console.log('Script execution started...');
     // ===== 共有の状態（宣言は1回だけ） =====
     let previousRestingPlayers = [];
+    let consecutiveRestCounts = {}; // 優先度1用: 連続休憩回数(申告休憩は含まない)
     let forcedRestPlayers = [];
     let removedPlayers = [];
     let currentRestingPlayers = [];
@@ -435,14 +436,13 @@
             const activePlayersCount = courtCount * 4;
             const prevBefore = previousRestingPlayers.slice();
 
-            // ===== 出場者選出：旧版v3.8の計算（正本。直さない）ここから =====
-            const maxRestWeight = Object.keys(restWeight).length > 0
-                ? Math.max(...activePlayerPool.map(p => restWeight[p] || 0))
-                : 0;
+            // ===== 出場者選出：優先度1)連続休憩が多い順 2)累計休憩 3)通算出場が少ない順 =====
+            // 途中参加者への補償はしない（遅れて来た分、出場が少なくなるのは当然）。
+            // 初期値は0で、参加してから同じローテーションで回す。
             activePlayerPool.forEach(p => {
                 if (playHistory[p] === undefined) {
                     playHistory[p] = 0;
-                    restWeight[p] = maxRestWeight;
+                    restWeight[p] = 0;
                 }
             });
 
@@ -454,22 +454,25 @@
                 [shuffledCandidates[i], shuffledCandidates[j]] = [shuffledCandidates[j], shuffledCandidates[i]];
             }
 
+            // 連続休憩回数（移行初回は保存済みpreviousRestingPlayersで1回分を補う）
+            const consecOf = (p) => Math.max(
+                consecutiveRestCounts[p] || 0,
+                previousRestingPlayers.includes(p) ? 1 : 0
+            );
             const sortedCandidates = shuffledCandidates.sort((a, b) => {
-                const aPlay = playHistory[a] || 0;
-                const bPlay = playHistory[b] || 0;
-                const aIsNew = aPlay === 0;
-                const bIsNew = bPlay === 0;
-                if (aIsNew !== bIsNew) return aIsNew ? -1 : 1;
+                // 優先度1: 前回休んだ人を必ず入れる。連続回数が多い順（9人1面など
+                // 前回休み>定員で2連続が避けられない場合も、3連続は避ける）
+                const aConsec = consecOf(a);
+                const bConsec = consecOf(b);
+                if (aConsec !== bConsec) return bConsec - aConsec;
 
                 const aWeight = restWeight[a] || 0;
                 const bWeight = restWeight[b] || 0;
                 if (aWeight !== bWeight) return bWeight - aWeight;
 
+                const aPlay = playHistory[a] || 0;
+                const bPlay = playHistory[b] || 0;
                 if (aPlay !== bPlay) return aPlay - bPlay;
-
-                const aLastRest = previousRestingPlayers.includes(a);
-                const bLastRest = previousRestingPlayers.includes(b);
-                if (aLastRest !== bLastRest) return aLastRest ? -1 : 1;
 
                 return 0;
             });
@@ -485,6 +488,15 @@
             courtPlayers.forEach(p => playHistory[p] = (playHistory[p] || 0) + 1);
             newRestingPlayers.forEach(p => restWeight[p] = (restWeight[p] || 0) + 1);
             getCurrentPairs(courtPlayers, courtCount).forEach(p => pairCounts[p] = (pairCounts[p] || 0) + 1);
+            // 連続休憩回数の更新: 自動で休んだ人だけ+1、申告休憩・出場は0。
+            // 参加圏外(帰宅・不参加)の人は記録から外し、復帰時は0から同じローテで回す。
+            const updatedConsec = {};
+            activePlayerPool.forEach(p => {
+                updatedConsec[p] = (newRestingPlayers.includes(p) && !forcedRestPlayers.includes(p))
+                    ? (consecutiveRestCounts[p] || 0) + 1
+                    : 0;
+            });
+            consecutiveRestCounts = updatedConsec;
             previousRestingPlayers = newRestingPlayers.filter(p => !forcedRestPlayers.includes(p));
             currentRestingPlayers = newRestingPlayers;
             forcedRestPlayers = [];
@@ -767,6 +779,7 @@
     function resetAll() {
         isProcessing = false;
         previousRestingPlayers = [];
+        consecutiveRestCounts = {};
         forcedRestPlayers = [];
         if (MODE !== 'member') removedPlayers = []; // 番号モードは帰宅も消す（旧版通り）。名前モードは名簿が正本
         currentRestingPlayers = [];
@@ -935,6 +948,7 @@
             restWeight: restWeight,
             pairCounts: pairCounts,
             previousRestingPlayers: previousRestingPlayers,
+            consecutiveRestCounts: consecutiveRestCounts,
             forcedRestPlayers: forcedRestPlayers,
             removedPlayers: removedPlayers,
             currentRestingPlayers: currentRestingPlayers,
@@ -955,6 +969,7 @@
             restWeight = s.restWeight || {};
             pairCounts = s.pairCounts || {};
             previousRestingPlayers = s.previousRestingPlayers || [];
+            consecutiveRestCounts = s.consecutiveRestCounts || {};
             forcedRestPlayers = s.forcedRestPlayers || [];
             removedPlayers = s.removedPlayers || [];
             currentRestingPlayers = s.currentRestingPlayers || [];
